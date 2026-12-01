@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Erstinstallation der Mannschaftsverwaltung – mit einer Zeile:
 #
-#   curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/AU-2007/Schuetzenmanager/main/install.sh | sudo bash
 #
 # Fragt nach Vereinsname und Erreichbarkeit, installiert Docker (falls nötig), holt die App nach /opt/schuetzenverein,
 # erzeugt eine sichere .env, startet alles und richtet Wartung, Sicherungen und automatische Updates ein.
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 INSTALL_DIR="${INSTALL_DIR:-/opt/schuetzenverein}"
-REPO_URL="${REPO_URL:-https://github.com/AU-2007/Scheutzen-app.git}"
+REPO_URL="${REPO_URL:-https://github.com/AU-2007/Schuetzenmanager.git}"
 BRANCH="${BRANCH:-main}"
 
 if [ -t 1 ]; then G=$'\e[1;32m'; Y=$'\e[1;33m'; R=$'\e[1;31m'; B=$'\e[1m'; N=$'\e[0m'; else G= Y= R= B= N=; fi

@@ -6,7 +6,7 @@
 
 <p align="center">
   Termine, Zu- und Absagen, Aufstellungen und Ringergebnisse für den Rundenwettkampf. Läuft auf Handy, Tablet und PC.<br>
-  <a href="https://github.com/AU-2007/Scheutzen-app/actions/workflows/tests.yml"><img src="https://github.com/AU-2007/Scheutzen-app/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/AU-2007/Schuetzenmanager/actions/workflows/tests.yml"><img src="https://github.com/AU-2007/Schuetzenmanager/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
 </p>
 
 ---
@@ -75,7 +75,7 @@ flowchart LR
 ### Mit einer Zeile installieren
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/AU-2007/Schuetzenmanager/main/install.sh | sudo bash
 ```
 
 Das Skript fragt nach dem Vereinsnamen und danach, wie die App erreichbar sein soll: nur im Heimnetz, über einen
@@ -84,13 +84,13 @@ legt die App unter `/opt/schuetzenverein` ab, erzeugt die `.env` mit Zufallswert
 Sicherungen und automatische Updates ein. Zum Schluss zeigt es die Adresse und das Startpasswort an.
 
 > Wer ein Skript aus dem Internet lieber erst lesen will, lädt es so herunter und startet es danach selbst:
-> `curl -fsSLO https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh && less install.sh && sudo bash install.sh`
+> `curl -fsSLO https://raw.githubusercontent.com/AU-2007/Schuetzenmanager/main/install.sh && less install.sh && sudo bash install.sh`
 
 <details>
 <summary><b>Ohne Rückfragen installieren (z. B. für eigene Skripte)</b></summary>
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | \
+curl -fsSL https://raw.githubusercontent.com/AU-2007/Schuetzenmanager/main/install.sh | \
   sudo VEREIN_NAME="SV Musterdorf" MODUS=domain DOMAIN=app.sv-musterdorf.de EMAIL=admin@sv-musterdorf.de bash
 ```
 
@@ -104,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.
 
 ```bash
 # 1. Code holen
-git clone https://github.com/AU-2007/Scheutzen-app.git /opt/schuetzenverein
+git clone https://github.com/AU-2007/Schuetzenmanager.git /opt/schuetzenverein
 cd /opt/schuetzenverein
 
 # 2. Einstellungen anlegen
