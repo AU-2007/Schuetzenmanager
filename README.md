@@ -5,32 +5,32 @@
 <h1 align="center">Mannschaftsverwaltung für den Schützenverein</h1>
 
 <p align="center">
-  Termine, Zu- und Absagen, Aufstellungen und Ringergebnisse – an einem Ort, für Handy, Tablet und PC.<br>
+  Termine, Zu- und Absagen, Aufstellungen und Ringergebnisse für den Rundenwettkampf. Läuft auf Handy, Tablet und PC.<br>
   <a href="https://github.com/AU-2007/Scheutzen-app/actions/workflows/tests.yml"><img src="https://github.com/AU-2007/Scheutzen-app/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
 </p>
 
 ---
 
-Schluss mit Terminlisten in der WhatsApp-Gruppe und Ergebniszetteln am Schießstand: Diese Web-App bündelt alles, was eine
-Rundenwettkampf-Saison ausmacht. Mannschaftsführer sehen auf einen Blick, wer zugesagt hat, stellen die Mannschaft auf und
-tragen die Ringe ein – Summe, Sieg oder Niederlage und Schnitte rechnet die App selbst. Schützen sagen mit einem Tipp zu,
-bekommen eine Erinnerung aufs Handy und haben ihre Termine im eigenen Kalender.
+Die App ist für Schützenvereine gedacht, die ihre Rundenwettkämpfe bisher über WhatsApp-Gruppen und Zettel organisieren.
+Der Mannschaftsführer sieht, wer zugesagt hat, stellt die Mannschaft auf und trägt nach dem Wettkampf die Ringe ein.
+Summe, Ergebnis und Schnitte rechnet die App aus. Die Schützen sagen am Handy zu oder ab, bekommen eine Erinnerung, wenn
+sie es vergessen, und haben die Termine in ihrem Kalender.
 
-Die App läuft auf eurem eigenen Server (Proxmox, VPS oder ein kleiner Rechner im Vereinsheim), kostet nichts und gibt keine
-Daten an Dritte weiter.
+Sie läuft auf eurem eigenen Server, also auf Proxmox, einem gemieteten VPS oder einem kleinen Rechner im Vereinsheim.
+Sie kostet nichts, und die Daten bleiben bei euch.
 
-> ⚠️ Nutzung auf eigene Gefahr – siehe [Haftungsausschluss](#haftungsausschluss).
+> ⚠️ Die Nutzung erfolgt auf eigene Gefahr, siehe [Haftungsausschluss](#haftungsausschluss).
 
-**Das kann sie**
+**Was die App kann**
 
-- 📅 **Termine** – Wettkämpfe und Trainings im Kalender, Import des Wettkampfplans aus dem RWK-Onlinemelder
-- ✅ **Rückmeldungen** – Zusage, Vielleicht, Absage; Abwesenheiten (Urlaub) sagen automatisch ab
-- 🎯 **Aufstellung & Ergebnisse** – Stamm- und Ersatzschützen, Ringe, Gegnerschützen, Standplan, DISAG-Dateien
-- 📏 **RWK-Ordnung** – Einsätze und Bindung an höhere Mannschaften werden geprüft und gewarnt
-- 📈 **Statistik** – Schnitt, Bestwert und Verlauf je Schütze, Disziplin und Saison
-- 🔔 **Benachrichtigungen** – Push aufs Handy und Abo für Google-, Samsung-, Apple- und Outlook-Kalender
-- 🔐 **Sicherheit** – Passkeys und Authenticator-App, Rollen, Schutz gegen gängige Angriffe
-- 🛠️ **Wartung per Knopfdruck** – Updates, Sicherungen, Zurückrollen und Proxy direkt aus der App
+- Termine: Wettkämpfe und Trainings im Kalender, den Wettkampfplan aus dem RWK-Onlinemelder importieren
+- Rückmeldungen: Zusage, Vielleicht oder Absage. Wer im Urlaub ist, trägt das einmal ein und ist für den Zeitraum abgemeldet
+- Aufstellung und Ergebnisse: Stamm- und Ersatzschützen, Ringe, Gegnerschützen, Standplan, Dateien für DISAG
+- RWK-Ordnung: Die App zählt die Einsätze und warnt, wenn jemand an eine höhere Mannschaft gebunden ist
+- Statistik: Schnitt, Bestwert und Verlauf je Schütze, Disziplin und Saison
+- Benachrichtigungen: Push aufs Handy, Kalender-Abo für Google, Samsung, Apple und Outlook
+- Sicherheit: Rollen, Passkeys oder Authenticator-App, Schutz gegen die üblichen Angriffe
+- Wartung: Updates, Sicherungen und Zurückrollen per Knopf in der App
 
 ## Inhalt
 
@@ -62,7 +62,7 @@ flowchart LR
 
 | Schritt | Wer | Dauer | Ergebnis |
 |---|---|---|---|
-| 1. Installation | Admin am Server | 10 Min. | Ein Befehl – App läuft, Startpasswort steht auf dem Bildschirm |
+| 1. Installation | Admin am Server | 10 Min. | Ein Befehl, danach läuft die App und das Startpasswort steht auf dem Bildschirm |
 | 2. Erste Einrichtung | Admin in der App | 30–60 Min. | Mitglieder und Mannschaften angelegt |
 | 3. Saison | Mannschaftsführer & Schützen | laufend | Termine, Aufstellungen, Ergebnisse |
 | 4. Von außen erreichbar | Admin | 15 Min. | App über `https://eure-domain.de` erreichbar |
@@ -78,12 +78,12 @@ flowchart LR
 curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | sudo bash
 ```
 
-Das Skript fragt nach dem **Vereinsnamen** und danach, **wie die App erreichbar sein soll** (nur Heimnetz, Cloudflare
-Tunnel oder eigene Domain mit HTTPS). Danach erledigt es alles selbst: Docker installieren (falls nötig), App nach
-`/opt/schuetzenverein` holen, `.env` mit sicheren Zufallswerten anlegen, starten, Wartung, Sicherungen und automatische
-Updates einrichten. Am Ende stehen **Adresse und Startpasswort** auf dem Bildschirm.
+Das Skript fragt nach dem Vereinsnamen und danach, wie die App erreichbar sein soll: nur im Heimnetz, über einen
+Cloudflare Tunnel oder über eine eigene Domain mit HTTPS. Den Rest macht es selbst. Es installiert Docker, falls es fehlt,
+legt die App unter `/opt/schuetzenverein` ab, erzeugt die `.env` mit Zufallswerten, startet alles und richtet Wartung,
+Sicherungen und automatische Updates ein. Zum Schluss zeigt es die Adresse und das Startpasswort an.
 
-> Wer Skripte aus dem Internet nicht ungelesen ausführen möchte: erst ansehen, dann starten –
+> Wer ein Skript aus dem Internet lieber erst lesen will, lädt es so herunter und startet es danach selbst:
 > `curl -fsSLO https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh && less install.sh && sudo bash install.sh`
 
 <details>
@@ -147,8 +147,8 @@ Danach ist die App unter `http://<BIND_IP>:8000` erreichbar. Melde dich mit dem 
 
 ## 2. Erste Einrichtung
 
-1. **Admin absichern:** Beim ersten Login ein eigenes Passwort festlegen. Danach verlangt die App einen zweiten Faktor –
-   einen **Passkey** (Fingerabdruck, Gesicht, Handy-PIN) oder eine **Authenticator-App**. Die Wiederherstellungscodes aufschreiben.
+1. **Admin absichern:** Beim ersten Login ein eigenes Passwort festlegen. Danach verlangt die App einen zweiten Faktor,
+   also einen Passkey (Fingerabdruck, Gesicht, Handy-PIN) oder eine Authenticator-App. Die Wiederherstellungscodes aufschreiben.
 2. **Verein:** Unter *Verein* Name, Vereins-ID, Ort, Verband, Stände (LG/KK) und Minuten pro Durchgang eintragen und
    das eigene Vereinslogo hochladen.
 3. **Mitglieder:** Unter *Benutzer* anlegen oder per CSV importieren (z. B. DISAG-Stammdaten-Export). Jeder bekommt ein
@@ -156,8 +156,8 @@ Danach ist die App unter `http://<BIND_IP>:8000` erreichbar. Melde dich mit dem 
 4. **Mannschaften:** Anlegen, Disziplin wählen (LG, LP, KK …) und einen Mannschaftsführer zuweisen.
 5. **Schützen zuordnen:** In der Mannschaft Stamm- und Ersatzschützen hinzufügen.
 6. **Training (optional):** Unter *Termine → Trainingszeiten* feste Termine mit Anzahl der Stände anlegen.
-7. **Mitglieder einladen:** Link zur App weitergeben. Tipp für alle: Unter *Profil* Push-Benachrichtigungen einschalten
-   und den Kalender verbinden.
+7. **Mitglieder einladen:** Den Link zur App weitergeben. Jeder sollte unter *Profil* die Push-Benachrichtigungen
+   einschalten und den Kalender verbinden.
 
 ## 3. Die Saison im Alltag
 
@@ -180,14 +180,14 @@ sequenceDiagram
 | Saisonbeginn | Admin | *Mannschaften → Neue Saison*: Mannschaften mit Schützen übernehmen, alte ins Archiv |
 | Saisonbeginn | Mannschaftsführer | Wettkampfplan aus dem RWK-Onlinemelder importieren, RWK-Link hinterlegen |
 | Vor jedem Wettkampf | Schützen | Zu- oder absagen (Erinnerung kommt automatisch 5 und 2 Tage vorher) |
-| Vor jedem Wettkampf | Mannschaftsführer | Aufstellung festlegen – die App warnt bei Verstößen gegen die RWK-Ordnung |
+| Vor jedem Wettkampf | Mannschaftsführer | Aufstellung festlegen, die App warnt bei Verstößen gegen die RWK-Ordnung |
 | Am Wettkampftag | Mannschaftsführer | Standplan und DISAG-Dateien herunterladen |
 | Nach dem Wettkampf | Mannschaftsführer | Ringe eintragen und das Ergebnis im RWK-Onlinemelder melden |
-| Terminänderung | Mannschaftsführer | Verlegung beantragen, nach Zustimmung bestätigen – alle sagen neu zu |
+| Terminänderung | Mannschaftsführer | Verlegung beantragen und nach der Zustimmung bestätigen, dann sagen alle neu zu |
 
 ## 4. Von außen erreichbar machen
 
-Stellt die App **nie ohne HTTPS** ins Internet. Drei Wege, alle kostenlos:
+Die App gehört nur mit HTTPS ins Internet. Dafür gibt es drei kostenlose Wege:
 
 | Weg | Wann sinnvoll | Einrichtung |
 |---|---|---|
@@ -200,12 +200,13 @@ Stellt die App **nie ohne HTTPS** ins Internet. Drei Wege, alle kostenlos:
 
 1. DNS: Einen A-Eintrag (z. B. `mannschaft.meinverein.de`) auf die IP des VPS setzen.
 2. Firewall: Nur die Ports 22, 80 und 443 öffnen (`ufw allow OpenSSH; ufw allow 80; ufw allow 443/tcp; ufw allow 443/udp; ufw enable`).
-3. Den [Einzeiler](#mit-einer-zeile-installieren) ausführen und **3 (eigene Domain)** wählen – fertig. Oder von Hand installieren und
-4. in der App unter *Wartung → Caddy (Proxy)*: **Caddy benutzen**, **Direkt aus dem Internet**, Domain eintragen, Zertifikat
-   **Automatisch** → *Übernehmen*. Nach etwa einer Minute ist die App unter `https://<DOMAIN>` erreichbar.
+3. Den [Einzeiler](#mit-einer-zeile-installieren) ausführen und 3 (eigene Domain) wählen. Mehr ist nicht nötig.
+4. Wer von Hand installiert hat, stellt es in der App unter *Wartung → Caddy (Proxy)* ein: „Caddy benutzen“, „Direkt aus dem
+   Internet“, Domain eintragen, Zertifikat „Automatisch“ und *Übernehmen*. Nach etwa einer Minute ist die App unter
+   `https://<DOMAIN>` erreichbar.
 
-Im Modus „direkt“ ist die App nur über HTTPS und die eingetragenen Domains erreichbar: Aufrufe per IP werden abgebrochen,
-Port 8000 lauscht nur noch lokal (`BIND_IP=127.0.0.1`) und die App nimmt nur die Domains an (`ALLOWED_HOSTS`).
+Im Modus „direkt“ kommt man nur noch über HTTPS und die eingetragenen Domains auf die App. Aufrufe per IP bricht Caddy ab,
+Port 8000 lauscht nur noch lokal (`BIND_IP=127.0.0.1`), und die App selbst nimmt nur diese Domains an (`ALLOWED_HOSTS`).
 
 </details>
 
@@ -213,30 +214,30 @@ Port 8000 lauscht nur noch lokal (`BIND_IP=127.0.0.1`) und die App nimmt nur die
 
 `scripts/einrichten.sh` (siehe [Installation](#1-installation)) richtet einmalig ein:
 
-- **Automatische Linux-Sicherheitsupdates** jede Nacht, Neustart bei Kernel-Updates um 04:30
-- **fail2ban** gegen SSH-Angriffe (Sperre ab 4 Fehlversuchen, bei Wiederholung bis 1 Woche)
-- **Firewall** (ufw), begrenzte Docker-Logs
-- **Zeitpläne:** Sicherung täglich 03:15, Update-Prüfung täglich 06:30, Wartung sonntags 04:00
-- **Wartungsdienst**, der die Knöpfe der Wartungsseite ausführt
+- Linux-Sicherheitsupdates jede Nacht, bei Kernel-Updates Neustart um 04:30
+- fail2ban gegen SSH-Angriffe (Sperre ab 4 Fehlversuchen, bei Wiederholung bis zu einer Woche)
+- Firewall (ufw) und begrenzte Docker-Logs
+- Zeitpläne: Sicherung täglich um 03:15, Update-Prüfung täglich um 06:30, Wartung sonntags um 04:00
+- den Wartungsdienst, der die Knöpfe der Wartungsseite ausführt
 
 ### Wartungsseite in der App
 
 Admins finden unter **Menü → Wartung** (`/admin/wartung`):
 
-- **Alles aktualisieren** – Sicherung, Linux-Updates, neue App-Version, Neubau und Prüfung in einem Lauf
-- **Einzeln:** Auf Updates prüfen, Sicherung jetzt, Linux-Updates, App aktualisieren, Container neu bauen, Server neu starten
-- **Zurückrollen** auf eine der letzten 15 App-Versionen, **Sicherung einspielen**
-- **Caddy (Proxy):** an/aus, Tunnel oder direkt, Domains, Zertifikat, Regeln, Standardwerte
-- **Status & Versionen** aller Pakete und Zeitpläne, neuere Versionen werden markiert
+- „Alles aktualisieren“ macht Sicherung, Linux-Updates, neue App-Version, Neubau und Prüfung in einem Lauf
+- Dieselben Schritte gibt es auch einzeln, dazu „Server neu starten“
+- Zurückrollen auf eine der letzten 15 App-Versionen und Sicherungen wieder einspielen
+- Caddy (Proxy) ein- und ausschalten, mit Domains, Zertifikat und Regeln
+- Versionen aller Pakete und Zeitpläne; wo es eine neuere gibt, ist sie markiert
 
-Die App selbst darf keine Befehle auf dem Server ausführen: Sie legt nur einen Auftrag ab, den der Wartungsdienst prüft.
-Er kennt nur feste Aktionen, und es läuft immer nur ein Auftrag.
+Die App führt selbst keine Befehle auf dem Server aus. Sie legt nur einen Auftrag ab, und der Wartungsdienst prüft ihn.
+Er kennt nur eine feste Liste von Aktionen und arbeitet einen Auftrag nach dem anderen ab.
 
 ### Befehle auf dem Server
 
 | Befehl | Was es tut |
 |---|---|
-| `./update.sh` | Neue Version holen, vorher sichern, neu bauen, Start prüfen – bei Fehler automatisch zurück. `--force`: neu bauen, `--rollback <commit>`: frühere Version |
+| `./update.sh` | Neue Version holen, vorher sichern, neu bauen, Start prüfen. Bei einem Fehler geht es automatisch zurück. `--force`: neu bauen, `--rollback <commit>`: frühere Version |
 | `./scripts/wartung.sh` | Alles auf einmal: Sicherung, Linux-Updates, Neubau, Aufräumen, Gesundheitscheck |
 | `./scripts/status.sh` | Überblick: App, letzte Sicherung, Updates, Neustart nötig, Firewall, fail2ban, SSH |
 | `./scripts/backup.sh` | Sicherung jetzt (Datenbank, Profilbilder, `.env`) |
@@ -244,13 +245,13 @@ Er kennt nur feste Aktionen, und es läuft immer nur ein Auftrag.
 | `./scripts/linux-updates.sh` | Linux-Updates jetzt installieren |
 | `./scripts/pruefen.sh` | Nur prüfen, ob es Updates gibt |
 
-Jedes Update installiert die Python-Pakete höchstens einmal am Tag neu, damit Sicherheitsupdates von Flask, Pillow usw.
-wirklich ankommen.
+Bei jedem Update werden die Python-Pakete neu installiert, höchstens einmal am Tag. So kommen Sicherheitsupdates von
+Flask, Pillow und den anderen Paketen auch wirklich an.
 
 ### Sicherungen
 
-Vor **jedem Neubau** wird automatisch gesichert (die letzten 3 bleiben), dazu täglich (14 Tage) und manuell (letzte 5).
-Am besten auf ein eigenes Laufwerk:
+Vor jedem Neubau sichert der Server automatisch, die letzten 3 dieser Sicherungen bleiben. Dazu kommen tägliche
+Sicherungen (14 Tage) und die von Hand gestarteten (die letzten 5). Am besten liegen sie auf einem eigenen Laufwerk:
 
 ```bash
 mkfs.ext4 /dev/sdb                      # nur bei einem neuen, leeren Laufwerk!
@@ -260,19 +261,20 @@ mount -a
 echo "BACKUP_DIR=/mnt/backup" >> /opt/schuetzenverein/.env
 ```
 
-Kopiert die Sicherungen trotzdem ab und zu woandershin (NAS, PC), z. B. per `scp` oder `rsync`.
+Kopiert die Sicherungen trotzdem ab und zu woandershin, etwa auf ein NAS oder den PC (`scp` oder `rsync`).
 
 ### Überwachung (kostenlos)
 
-`https://<DOMAIN>/healthz` antwortet mit `ok`, solange App und Datenbank laufen (ohne Anmeldung, ohne Vereinsdaten).
-Bei [UptimeRobot](https://uptimerobot.com) (Gratis-Tarif, alle 5 Minuten) einen HTTP(s)-Monitor darauf anlegen und die eigene
-E-Mail als Alarm eintragen. Weil von außen geprüft wird, fällt auch ein Ausfall von Server oder Tunnel auf.
+`https://<DOMAIN>/healthz` antwortet mit `ok`, solange App und Datenbank laufen. Dafür braucht es keine Anmeldung, und
+die Seite verrät nichts über den Verein. Bei [UptimeRobot](https://uptimerobot.com) legt ihr im Gratis-Tarif einen
+HTTP(s)-Monitor darauf an und tragt eure E-Mail-Adresse für den Alarm ein. Geprüft wird alle 5 Minuten von außen, deshalb
+fällt auch auf, wenn der ganze Server oder der Tunnel ausfällt.
 
 ## Rollen
 
 | Rolle | Was sie darf |
 |---|---|
-| **Admin** | Benutzer, Rollen, Mannschaften, Verein, Wartung – und alles, was ein Mannschaftsführer darf, bei jeder Mannschaft. Zwei-Faktor-Anmeldung ist Pflicht. Der Admin ist kein Schütze und sieht eine eigene Übersicht. |
+| **Admin** | Benutzer, Rollen, Mannschaften, Verein und Wartung. Dazu alles, was ein Mannschaftsführer darf, und zwar bei jeder Mannschaft. Die Zwei-Faktor-Anmeldung ist Pflicht. Der Admin ist kein Schütze und hat eine eigene Übersicht. |
 | **Mannschaftsführer** | Bei den eigenen Mannschaften: Schützen zuordnen, Wettkämpfe anlegen, Aufstellung, Ringe, Verlegungen, Erinnerungen schicken |
 | **Trainer** | Trainingszeiten und Sondertrainings anlegen und ändern, Trainings ausfallen lassen |
 | **Schütze** | Termine ansehen, zu- und absagen, Abwesenheiten eintragen, eigene Ergebnisse und Statistik sehen |
@@ -289,7 +291,7 @@ Ein Mannschaftsführer kann auch selbst als Schütze in einer Mannschaft stehen.
   freien Ständen und meldet sich mit Zusage, Später oder Absage. Sind alle Stände belegt, geht nur noch Absage. Laufen LG und
   KK gleichzeitig, bekommt das Training einen zweiten Bereich; Schützen wählen LG, KK oder egal.
 - **Trainingsgruppen** (Admin): z. B. Jugend und Erwachsene. Mitglieder sehen nur ihre Trainings.
-- **Abwesenheit** (Profil): Zeitraum eintragen – alle Wettkämpfe darin werden abgesagt, auch später angelegte.
+- **Abwesenheit** (Profil): Zeitraum eintragen. Alle Wettkämpfe darin werden abgesagt, auch die, die erst später dazukommen.
 - **Vergangene Wettkämpfe:** Änderungen nur nach Rückfrage, danach mit Hinweis „Nachträglich bearbeitet“.
 
 </details>
@@ -317,8 +319,9 @@ Der RWK-Onlinemelder hat keine Schnittstelle. Die App bindet ihn so an:
 - **Wettkampfplan importieren:** Im RWK-Onlinemelder die eigene Mannschaft wählen, über das Kalender-Symbol die `.ics`-Datei
   speichern und in der Mannschaft hochladen. Die App erkennt eure Mannschaft (auch bei Tippfehlern), übernimmt Klasse und
   Saison und legt auf Wunsch alle Gegner mit Schießstand-Adresse an. Ein erneuter Import aktualisiert statt zu verdoppeln.
-- **Termin verlegen:** Antragstext für Gegner und Rundenwettkampfleiter, nach Zustimmung *Bestätigt* – alle sagen neu zu.
-- **Ergebnis melden:** Das Ergebnis steht fertig zum Abtippen bereit, mit Knopf zum RWK-Onlinemelder.
+- **Termin verlegen:** Die App schreibt den Antrag für Gegner und Rundenwettkampfleiter. Nach deren Zustimmung auf
+  *Bestätigt* tippen, dann sagen alle neu zu.
+- **Ergebnis melden:** Das Ergebnis steht fertig zum Abtippen da, daneben ein Knopf zum RWK-Onlinemelder.
 - **RWK-Ordnung (Abschnitt VII):** Einsätze pro Saison, Bindung an höhere Mannschaften, höchstens 10 bzw. 12 Einsätze,
   Relegation zählt nicht. Die App warnt bei der Aufstellung; Ausnahmen lassen sich je Saison eintragen.
 
@@ -347,7 +350,7 @@ Der RWK-Onlinemelder hat keine Schnittstelle. Die App bindet ihn so an:
 
 - **Viele auf einmal:** Nach Verein, Rolle, Mannschaft, Gruppe oder „nie angemeldet“ filtern, anhaken und sperren,
   entsperren, Rolle ändern oder löschen.
-- **Sperren:** Sofort auf allen Geräten abgemeldet, Ergebnisse bleiben. Richtig bei Austritt oder Pause.
+- **Sperren:** Der Benutzer ist sofort auf allen Geräten abgemeldet, seine Ergebnisse bleiben. Das ist der richtige Weg bei Austritt oder Pause.
 - **Endgültig löschen:** Zeigt vorher, was mit gelöscht wird; Benutzername muss eingetippt werden.
 - **Admin-Übersicht:** Wer online ist, letzte Anmeldungen inkl. Fehlversuche, Fehlerprotokoll, Serverdaten,
   Datenbank-Backup, offene Aufgaben. Protokolle werden nach 90 Tagen gelöscht.
@@ -373,7 +376,7 @@ Der RWK-Onlinemelder hat keine Schnittstelle. Die App bindet ihn so an:
 - [ ] `SECRET_KEY` mit `openssl rand -hex 32` gesetzt
 - [ ] Starkes `ADMIN_PASSWORD` (oder das erzeugte aus dem Log)
 - [ ] Nur über HTTPS erreichbar, `COOKIE_SECURE=1` und `TRUST_PROXY=1`
-- [ ] `BIND_IP=127.0.0.1` – Port 8000 nie direkt ins Internet
+- [ ] `BIND_IP=127.0.0.1`, Port 8000 nie direkt ins Internet
 - [ ] Server in einem eigenen VLAN/DMZ
 - [ ] Sicherungen eingerichtet, `data/` und Sicherungsordner mit `chmod 700`
 - [ ] Mitglieder informiert, dass Anmeldungen mit IP und Gerät 90 Tage protokolliert werden
@@ -393,8 +396,8 @@ Der RWK-Onlinemelder hat keine Schnittstelle. Die App bindet ihn so an:
 
 ## Für Entwickler
 
-**Aufbau:** Flask 3 + SQLite + Jinja2, ausgeliefert mit gunicorn in einem Docker-Container. Kein Build-Schritt, kein
-JavaScript-Framework.
+Die App ist mit Flask 3, SQLite und Jinja2 gebaut und läuft mit gunicorn in einem Docker-Container. Es gibt keinen
+Build-Schritt und kein JavaScript-Framework.
 
 ```
 app/            App (app.py), Vorlagen, Styles, Skripte, sicherheit.py (2FA), webpush.py
@@ -414,7 +417,7 @@ und landen nie im Repository.
 ## Haftungsausschluss
 
 Diese Software ist ein privates, ehrenamtliches Projekt und wird kostenlos und **ohne jede Gewährleistung** zur Verfügung
-gestellt – so, wie sie ist. Es gibt keine Zusage, dass sie fehlerfrei, sicher, dauerhaft verfügbar oder für einen bestimmten
+gestellt, so wie sie ist. Es gibt keine Zusage, dass sie fehlerfrei, sicher, dauerhaft verfügbar oder für einen bestimmten
 Zweck geeignet ist.
 
 Die Nutzung, die Installation und der Betrieb erfolgen **auf eigene Gefahr und in eigener Verantwortung**. Der Autor haftet
