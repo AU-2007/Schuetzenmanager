@@ -29,6 +29,13 @@ if os.geteuid() == 0:   # das Skript verlangt root (wie auf dem Server)
     check("BIND_IP=0.0.0.0" in e and "COOKIE_SECURE=0" in e, "heimnetz values")
     check(oct(os.stat(os.path.join(d, "a", ".env")).st_mode & 0o777) == "0o600"
           and oct(os.stat(os.path.join(d, "a", "data")).st_mode & 0o777) == "0o700", "permissions")
+    # halber Umlaut (Rücktaste löscht nur ein Byte von „ü“): darf nicht abstürzen
+    r, out = run("utf", VEREIN_NAME="Sch\udcc3tzen SV Gr\u00fcn", MODUS="heimnetz")
+    check(r.returncode == 0 and "VEREIN_NAME=Schtzen SV Grün\n" in env_of("utf"), out[-1500:])
+    # abgebrochener Lauf hat ein leeres .env hinterlassen: neuer Lauf installiert trotzdem
+    open(os.path.join(d, "utf", ".env"), "w").close()
+    r, out = run("utf", VEREIN_NAME="SV Neu", MODUS="heimnetz")
+    check(r.returncode == 0 and "Fertig! Die App läuft." in out and "VEREIN_NAME=SV Neu\n" in env_of("utf"), out[-1500:])
     r, out = run("a", VEREIN_NAME="X", MODUS="heimnetz")
     check(r.returncode == 0 and "schon installiert" in out and env_of("a") == e, "second run changes nothing")
     r, out = run("t", VEREIN_NAME="SV", MODUS="tunnel")

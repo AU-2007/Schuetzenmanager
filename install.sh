@@ -40,7 +40,8 @@ echo
 # ---------------------------------------------------------------- Prüfungen
 [ "$(id -u)" -eq 0 ] || fail "Bitte als root starten (mit sudo)."
 command -v apt-get >/dev/null || fail "Dieses Skript unterstützt Debian und Ubuntu (apt). Andere Systeme: siehe README, manuelle Installation."
-if [ -f "$INSTALL_DIR/.env" ]; then
+# Nur ein vollständiges .env zählt als „installiert“ (ein abgebrochener Lauf kann eine leere Datei hinterlassen)
+if [ -f "$INSTALL_DIR/.env" ] && grep -q '^SECRET_KEY=[0-9a-f]\{64\}$' "$INSTALL_DIR/.env"; then
   info "Die App ist in $INSTALL_DIR schon installiert. Aktualisieren mit:  cd $INSTALL_DIR && ./update.sh"
   exit 0
 fi
@@ -113,7 +114,9 @@ umask 077
 VEREIN_NAME="$VEREIN_NAME" SECRET="$(openssl rand -hex 32)" ADMIN_PW="$ADMIN_PW" BIND="$BIND" SECURE="$SECURE" PROXY="$PROXY" \
 python3 -I - .env.example .env <<'PY'
 import os, sys
-vals = {"VEREIN_NAME": os.environ["VEREIN_NAME"], "SECRET_KEY": os.environ["SECRET"], "ADMIN_USER": "admin",
+# Halbe Umlaute (z. B. „ü“ per Rücktaste nur zur Hälfte gelöscht oder von cut abgeschnitten) entfernen statt abzustürzen
+name = os.environb[b"VEREIN_NAME"].decode("utf-8", "ignore").strip() or "Schützenverein"
+vals = {"VEREIN_NAME": name, "SECRET_KEY": os.environ["SECRET"], "ADMIN_USER": "admin",
         "ADMIN_PASSWORD": os.environ["ADMIN_PW"], "BIND_IP": os.environ["BIND"],
         "COOKIE_SECURE": os.environ["SECURE"], "TRUST_PROXY": os.environ["PROXY"]}
 out = []
@@ -121,7 +124,8 @@ for line in open(sys.argv[1], encoding="utf-8").read().splitlines():
     key = line.split("=", 1)[0]
     out.append(f"{key}={vals.pop(key)}" if key in vals and not line.startswith("#") else line)
 out += [f"{k}={v}" for k, v in vals.items()]
-open(sys.argv[2], "w", encoding="utf-8").write("\n".join(out) + "\n")
+open(sys.argv[2] + ".tmp", "w", encoding="utf-8").write("\n".join(out) + "\n")
+os.replace(sys.argv[2] + ".tmp", sys.argv[2])   # erst fertig schreiben, dann umbenennen: kein halbes .env
 PY
 chmod 600 .env
 umask 022
