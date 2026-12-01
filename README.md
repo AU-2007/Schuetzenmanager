@@ -51,7 +51,7 @@ Daten an Dritte weiter.
 
 ```mermaid
 flowchart LR
-    A["1 · Installation<br/>Docker, .env, Start"] --> B["2 · Erste Einrichtung<br/>Admin + 2FA, Verein,<br/>Mitglieder, Mannschaften"]
+    A["1 · Installation<br/>ein Befehl"] --> B["2 · Erste Einrichtung<br/>Admin + 2FA, Verein,<br/>Mitglieder, Mannschaften"]
     B --> C["3 · Saison<br/>Plan importieren"]
     C --> D["Zu-/Absagen"] --> E["Aufstellung"] --> F["Ergebnis &<br/>RWK melden"]
     F -->|nächster Wettkampf| D
@@ -62,7 +62,7 @@ flowchart LR
 
 | Schritt | Wer | Dauer | Ergebnis |
 |---|---|---|---|
-| 1. Installation | Admin am Server | 15 Min. | App läuft unter `http://<Server>:8000` |
+| 1. Installation | Admin am Server | 10 Min. | Ein Befehl – App läuft, Startpasswort steht auf dem Bildschirm |
 | 2. Erste Einrichtung | Admin in der App | 30–60 Min. | Mitglieder und Mannschaften angelegt |
 | 3. Saison | Mannschaftsführer & Schützen | laufend | Termine, Aufstellungen, Ergebnisse |
 | 4. Von außen erreichbar | Admin | 15 Min. | App über `https://eure-domain.de` erreichbar |
@@ -70,7 +70,37 @@ flowchart LR
 
 ## 1. Installation
 
-**Voraussetzungen:** Ein Linux-Server mit Docker (Proxmox-LXC, VM oder VPS mit Ubuntu/Debian). Ein kleiner Server reicht.
+**Voraussetzungen:** Ein Linux-Server mit Debian oder Ubuntu (Proxmox-LXC, VM oder VPS). Ein kleiner Server reicht.
+
+### Mit einer Zeile installieren
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | sudo bash
+```
+
+Das Skript fragt nach dem **Vereinsnamen** und danach, **wie die App erreichbar sein soll** (nur Heimnetz, Cloudflare
+Tunnel oder eigene Domain mit HTTPS). Danach erledigt es alles selbst: Docker installieren (falls nötig), App nach
+`/opt/schuetzenverein` holen, `.env` mit sicheren Zufallswerten anlegen, starten, Wartung, Sicherungen und automatische
+Updates einrichten. Am Ende stehen **Adresse und Startpasswort** auf dem Bildschirm.
+
+> Wer Skripte aus dem Internet nicht ungelesen ausführen möchte: erst ansehen, dann starten –
+> `curl -fsSLO https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh && less install.sh && sudo bash install.sh`
+
+<details>
+<summary><b>Ohne Rückfragen installieren (z. B. für eigene Skripte)</b></summary>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AU-2007/Scheutzen-app/main/install.sh | \
+  sudo VEREIN_NAME="SV Musterdorf" MODUS=domain DOMAIN=app.sv-musterdorf.de EMAIL=admin@sv-musterdorf.de bash
+```
+
+`MODUS`: `heimnetz`, `tunnel` oder `domain`. Weitere Variablen: `INSTALL_DIR` (Standard `/opt/schuetzenverein`),
+`BRANCH`, `SKIP_EINRICHTEN=1`.
+
+</details>
+
+<details>
+<summary><b>Von Hand installieren</b></summary>
 
 ```bash
 # 1. Code holen
@@ -93,6 +123,8 @@ bash scripts/einrichten.sh
 
 Danach ist die App unter `http://<BIND_IP>:8000` erreichbar. Melde dich mit dem Admin aus der `.env` an. Ist kein
 `ADMIN_PASSWORD` gesetzt, steht ein zufälliges Startpasswort im Log: `docker compose logs | grep Startpasswort`.
+
+</details>
 
 > **Proxmox-LXC:** Für Docker im Container muss unter *Optionen → Features* die Option **Nesting** aktiviert sein.
 
@@ -168,8 +200,8 @@ Stellt die App **nie ohne HTTPS** ins Internet. Drei Wege, alle kostenlos:
 
 1. DNS: Einen A-Eintrag (z. B. `mannschaft.meinverein.de`) auf die IP des VPS setzen.
 2. Firewall: Nur die Ports 22, 80 und 443 öffnen (`ufw allow OpenSSH; ufw allow 80; ufw allow 443/tcp; ufw allow 443/udp; ufw enable`).
-3. Docker installieren (`curl -fsSL https://get.docker.com | sh`), wie unter [Installation](#1-installation) klonen und `data/` anlegen.
-4. In der App unter *Wartung → Caddy (Proxy)*: **Caddy benutzen**, **Direkt aus dem Internet**, Domain eintragen, Zertifikat
+3. Den [Einzeiler](#mit-einer-zeile-installieren) ausführen und **3 (eigene Domain)** wählen – fertig. Oder von Hand installieren und
+4. in der App unter *Wartung → Caddy (Proxy)*: **Caddy benutzen**, **Direkt aus dem Internet**, Domain eintragen, Zertifikat
    **Automatisch** → *Übernehmen*. Nach etwa einer Minute ist die App unter `https://<DOMAIN>` erreichbar.
 
 Im Modus „direkt“ ist die App nur über HTTPS und die eingetragenen Domains erreichbar: Aufrufe per IP werden abgebrochen,

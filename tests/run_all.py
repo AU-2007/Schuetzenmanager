@@ -5,7 +5,7 @@
 import glob, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT_TESTS = {"test_skripte.py", "test_angriffe.py"}
+ROOT_TESTS = {"test_skripte.py", "test_angriffe.py", "test_install.py"}
 want_root = "--root" in sys.argv
 only_root = "--nur-root" in sys.argv
 files = sorted(os.path.basename(f) for f in glob.glob(os.path.join(HERE, "test_*.py")))
