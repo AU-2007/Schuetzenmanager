@@ -76,3 +76,31 @@
   </div>
   {% endfor %}
 {% endmacro %}
+
+{# Kompakte Zeile für die Übersicht: ein Termin, eine Zeile, Antwort als Pill. Ändern geht auf der Terminseite. #}
+{% macro agenda_row(it) %}
+{% if it.kind == 'match' %}
+  {% set st = {'ja': ('av-ja', 'Zugesagt'), 'vielleicht': ('av-vielleicht', 'Vielleicht'), 'nein': ('av-nein', 'Abwesend' if it.auto else 'Abgesagt')}.get(it.my_status) %}
+  <a class="ag-row match" href="{{ url_for('match', mid=it.id) }}">
+    <span class="ag-time">{{ it.time or '–' }}</span>
+    <span class="ag-row-body"><b>{{ it.team_name }} {{ 'vs.' if it.home else '@' }} {{ it.opponent }}</b>
+      <span class="muted small">Wettkampf · {{ 'Heim' if it.home else 'Auswärts' }}</span></span>
+    <span class="ag-row-state">
+      {% if it.in_lineup %}<span class="pill gold">aufgestellt</span>{% endif %}
+      {% if st %}<span class="pill {{ st[0] }}">{{ st[1] }}</span>{% elif it.is_member %}<span class="pill open-badge">offen</span>{% endif %}
+    </span>
+  </a>
+{% else %}
+  {% set st = {'ja': ('av-ja', 'Zugesagt'), 'spaeter': ('av-vielleicht', 'Später'), 'nein': ('av-nein', 'Abgesagt')}.get(it.my_status) %}
+  <a class="ag-row training {{ 'cancelled' if it.cancelled }}" href="{{ url_for('training_detail', slot_id=it.slot_id, iso=it.date) }}">
+    <span class="ag-time">{{ it.start }}</span>
+    <span class="ag-row-body"><b>{{ it.title }}</b>
+      <span class="muted small">{{ 'Sondertraining' if it.special else 'Training' }}{% if it.end %} bis {{ it.end }}{% endif %}{% if not it.cancelled and not it.areas %} · {{ it.free }} von {{ it.lanes }} Ständen frei{% endif %}</span></span>
+    <span class="ag-row-state">
+      {% if it.cancelled %}<span class="pill cancel">fällt aus</span>
+      {% elif st %}<span class="pill {{ st[0] }}">{{ st[1] }}</span>
+      {% elif it.for_me %}<span class="pill open-badge">offen</span>{% endif %}
+    </span>
+  </a>
+{% endif %}
+{% endmacro %}

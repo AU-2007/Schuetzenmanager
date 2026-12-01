@@ -1,77 +1,123 @@
 {% extends "base.html" %}
-{% from "_agenda.html" import agenda_days with context %}
+{% from "_agenda.html" import agenda_item, agenda_row with context %}
 {% block title %}Übersicht{% endblock %}
-{% block main_class %}{{ 'wide' if me.role == 'admin' }}{% endblock %}
+{% block main_class %}wide{% endblock %}
 {% block content %}
-<h1>Hallo, {{ me|vorname }}</h1>
-
-<div class="agenda-summary">
-  <span class="muted small">Diese Woche:</span>
-  <span class="chip match"><i></i>{{ n_matches }} {{ 'Wettkampf' if n_matches == 1 else 'Wettkämpfe' }}</span>
-  <span class="chip tr"><i></i>{{ n_trainings }} {{ 'Training' if n_trainings == 1 else 'Trainings' }}</span>
-</div>
-{% if pending %}
-<a class="todo" href="#agenda">
-  <b>{{ pending }}</b><span>{{ 'Rückmeldung ist' if pending == 1 else 'Rückmeldungen sind' }} noch offen</span>
-  <span class="muted small">Gelb markiert in der Liste unten</span>
-</a>
-{% endif %}
-
-<section id="agenda" class="agenda">
-  {% if days %}{{ agenda_days(days, url_for('index')) }}
-  {% else %}<div class="card"><p class="muted" style="margin:0">Diese Woche stehen keine Termine mehr an.</p></div>{% endif %}
-
-  <a class="btn more" href="{{ url_for('schedule') }}">
-    Alle Termine im Kalender
-    {% if next_later %}<span class="muted small">Nächster Wettkampf danach: {{ next_later.date|datum }}, {{ next_later.opponent }}</span>{% endif %}
-  </a>
-</section>
-
-<section id="meine-mannschaften">
-  <h2>Meine Mannschaften</h2>
-  {% if my_teams %}
-  {% for short, label, group in my_teams|nach_disziplin %}
-  <h3 class="cat-head"><span class="cat-badge">{{ short or '·' }}</span> {{ label }}</h3>
-  <div class="my-teams">
-    {% for t in group %}
-    <a class="card my-team" href="{{ url_for('team', tid=t.id) }}">
-      <div class="my-team-head">
-        <b>{{ t.name }}</b>
-        {% if t.is_member %}<span class="pill {{ 'sub' if t.reserve else 'gold' }}">{{ 'Ersatzschütze' if t.reserve else 'Stammschütze' }}</span>{% endif %}
-        {% if t.is_leader %}<span class="pill open">Mannschaftsführer</span>{% endif %}
-      </div>
-      <div class="small muted">{{ t.discipline or '' }}{% if t.league %} · {{ t.league }}{% endif %}</div>
-      {% if t.next %}
-      <div class="small my-team-next">Nächster: {{ t.next.date|datum }} {{ 'vs.' if t.next.home else '@' }} {{ t.next.opponent }}
-        {% if t.next.lined %}<span class="ok-text">· du bist aufgestellt</span>{% elif t.is_member %}<span class="muted">· noch nicht aufgestellt</span>{% endif %}</div>
-      {% endif %}
-    </a>
-    {% endfor %}
-  </div>
-  {% endfor %}
+<div class="home-head">
+  <h1>Hallo, {{ me|vorname }}</h1>
+  {% if to_answer %}
+  <a class="home-status open" href="#agenda"><b>{{ to_answer|length }}</b> {{ 'Termin wartet' if to_answer|length == 1 else 'Termine warten' }} auf deine Antwort</a>
   {% else %}
-  <p class="muted">Du bist noch keiner Mannschaft zugeordnet.</p>
+  <span class="home-status done">✓ Alles beantwortet</span>
   {% endif %}
-</section>
+</div>
 
-{% if my_results %}
-<section>
-  <details class="results">
-    <summary><h2>Meine letzten Ergebnisse</h2></summary>
-    <div class="card flush">
-      <table>
-        <tbody>
-        {% for r in my_results %}
-          <tr>
-            <td class="nowrap">{{ r.date[8:10] }}.{{ r.date[5:7] }}.</td>
-            <td><a href="{{ url_for('match', mid=r.id) }}">{{ r.team_name }} – {{ r.opponent }}</a></td>
-            <td class="num strong">{{ r.rings|ringe }}</td>
-          </tr>
+<div class="home">
+  {# ---------- Nächster Wettkampf ---------- #}
+  {% if nxt %}
+  <a class="card next-match area-next" href="{{ url_for('match', mid=nxt.id) }}">
+    <span class="next-kicker">Nächster Wettkampf ·
+      {% if nxt.in_days == 0 %}heute{% elif nxt.in_days == 1 %}morgen{% elif nxt.in_days == 2 %}übermorgen{% else %}in {{ nxt.in_days }} Tagen{% endif %}</span>
+    <b class="next-title">{{ nxt.team_name }} {{ 'vs.' if nxt.home else '@' }} {{ nxt.opponent }}</b>
+    <span class="muted">{{ nxt.date|datum }}{% if nxt.time %} · {{ nxt.time }} Uhr{% endif %} · {{ 'Heim' if nxt.home else 'Auswärts' }}{% if nxt.location %} · {{ nxt.location }}{% endif %}</span>
+    <span class="next-state">
+      {% if nxt.in_lineup %}<span class="pill gold">Du bist aufgestellt</span>{% else %}<span class="pill">Noch nicht aufgestellt</span>{% endif %}
+      {% set st = {'ja': ('av-ja', 'Du hast zugesagt'), 'vielleicht': ('av-vielleicht', 'Du hast „Vielleicht“ gesagt'), 'nein': ('av-nein', 'Du hast abgesagt')}.get(nxt.my_status) %}
+      {% if st %}<span class="pill {{ st[0] }}">{{ st[1] }}</span>{% else %}<span class="pill open-badge">Antwort fehlt</span>{% endif %}
+      {% if not nxt.home %}<span class="pill {{ 'open' if not nxt.my_ride }}">Fahrt: {{ {'fahrer':'ich fahre','mitfahrer':'Mitfahrt','selbst':'eigene Anreise'}.get(nxt.my_ride, 'offen') }}</span>{% endif %}
+    </span>
+  </a>
+  {% endif %}
+
+  <div class="area-main">
+    {# ---------- Nächste 7 Tage: Offenes groß mit Knöpfen, Beantwortetes als eine Zeile ---------- #}
+    <section id="agenda" class="week">
+      <h2>Nächste 7 Tage</h2>
+      <p class="agenda-summary"><span class="muted small">Diese Woche:</span>
+        <span class="chip match"><i></i>{{ n_matches }} {{ 'Wettkampf' if n_matches == 1 else 'Wettkämpfe' }}</span>
+        <span class="chip tr"><i></i>{{ n_trainings }} {{ 'Training' if n_trainings == 1 else 'Trainings' }}</span></p>
+      {% if days %}
+      {% for day in days %}
+      <div class="day">
+        <div class="day-label {{ 'today' if day.date == today }}">{{ day.date|tag }}</div>
+        {% for it in day['items'] %}{% if it.open %}{{ agenda_item(it, url_for('index')) }}{% else %}{{ agenda_row(it) }}{% endif %}{% endfor %}
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="card"><p class="muted" style="margin:0">In den nächsten 7 Tagen steht nichts an.</p></div>
+      {% endif %}
+    </section>
+
+    {% if later_open %}
+    <section class="week">
+      <h2>Später, noch ohne Antwort</h2>
+      {% for it in later_open %}
+      <div class="day">
+        <div class="day-label">{{ it.date|tag }}</div>
+        {{ agenda_item(it, url_for('index')) }}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <section class="week">
+      <a class="btn more" href="{{ url_for('schedule') }}">
+        Alle Termine im Kalender
+        {% if next_later %}<span class="muted small">Nächster Wettkampf danach: {{ next_later.date|datum }}, {{ next_later.opponent }}</span>{% endif %}
+      </a>
+    </section>
+  </div>
+
+  <div class="area-side">
+    {# ---------- Mannschaften ---------- #}
+    <section id="meine-mannschaften">
+      <h2>Meine Mannschaften</h2>
+      {% if my_teams %}
+      <div class="card flush team-list">
+        {% for t in my_teams %}
+        <a class="team-row" href="{{ url_for('team', tid=t.id) }}">
+          <span class="cat-badge">{{ (t.discipline|disz_kurz) or '·' }}</span>
+          <span class="team-row-body">
+            <span class="team-row-head"><b>{{ t.name }}</b>
+              {% if t.is_leader %}<span class="pill open">Mannschaftsführer</span>{% elif t.is_member and t.reserve %}<span class="pill sub">Ersatz</span>{% endif %}</span>
+            {% if t.league %}<span class="muted small">{{ t.league }}</span>{% endif %}
+            {% if t.next %}
+            <span class="small">Nächster: {{ t.next.date|datum }} {{ 'vs.' if t.next.home else '@' }} {{ t.next.opponent }}</span>
+            {% if t.next.stand %}{% set s = t.next.stand %}
+            <span class="small team-stand"><b>{{ s.lined }} aufgestellt</b> · <span class="ok-text">{{ s.ja }} zugesagt</span>{% if s.vl %} · {{ s.vl }} vielleicht{% endif %}{% if s.nein %} · <span class="bad-text">{{ s.nein }} abgesagt</span>{% endif %}{% if s.offen %} · {{ s.offen }} offen{% endif %}</span>
+            {% elif t.is_member %}
+            <span class="small {{ 'ok-text' if t.next.lined else 'muted' }}">{{ 'Du bist aufgestellt' if t.next.lined else 'Noch nicht aufgestellt' }}</span>
+            {% endif %}
+            {% else %}<span class="muted small">Kein Wettkampf geplant</span>{% endif %}
+          </span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
         {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </details>
-</section>
-{% endif %}
+      </div>
+      {% else %}
+      <p class="muted">Du bist noch keiner Mannschaft zugeordnet.</p>
+      {% endif %}
+    </section>
+
+    {# ---------- Ergebnisse ---------- #}
+    {% if my_results %}
+    <section>
+      <h2>Meine letzten Ergebnisse</h2>
+      <div class="card flush">
+        <table>
+          <tbody>
+          {% for r in my_results %}
+            <tr>
+              <td class="nowrap muted">{{ r.date[8:10] }}.{{ r.date[5:7] }}.</td>
+              <td><a href="{{ url_for('match', mid=r.id) }}">{{ r.team_name }} – {{ r.opponent }}</a></td>
+              <td class="num strong">{{ r.rings|ringe }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="small"><a href="{{ url_for('stats') }}">Ganze Statistik ansehen →</a></p>
+    </section>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

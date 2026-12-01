@@ -63,6 +63,18 @@ check("SV Alt" not in b and ";200" not in csv, "previous season excluded")
 old = A.season_of(None, (today - timedelta(days=400)).isoformat())
 check(";200;200" in lisa.get(f"/auswertung?saison={old}&format=csv").data.decode("cp1252"), "older season selectable")
 
+# Übersicht: nächster Wettkampf, offene Antworten, Stand für Mannschaftsführer
+db.execute("UPDATE matches SET date=? WHERE id=?", (d(10), nxt)); db.commit()   # innerhalb der 3 Wochen der Übersicht
+b = anna.get("/").get_data(as_text=True)
+check("Nächster Wettkampf" in b and "Du bist aufgestellt" in b and "Antwort fehlt" in b, "next match card")
+check("<b>1</b> Termin wartet auf deine Antwort" in b and 'class="ag-item match' in b, "open item with buttons")
+with anna.session_transaction() as s_: s_["csrf"] = "t"
+anna.post(f"/wettkampf/{nxt}/verfuegbarkeit", data={"status": "ja", "csrf": "t"})
+b = anna.get("/").get_data(as_text=True)
+check("Alles beantwortet" in b and "Du hast zugesagt" in b and 'class="ag-item match' not in b, "answered: no buttons")
+b = lisa.get("/").get_data(as_text=True)
+check("1 aufgestellt" in b and "1 zugesagt" in b, "leader sees status of next match")
+
 # Checkliste
 b = adm.get("/").get_data(as_text=True)
 check('id="einrichtung"' in b and "E-Mail-Versand einrichten" in b and "Erledigt" in b, "checklist shown")

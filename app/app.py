@@ -126,6 +126,7 @@ def load_secret_key():
 
 app = Flask(__name__)
 app.jinja_env.filters["nach_disziplin"] = lambda items: group_by_discipline(items)
+app.jinja_env.filters["disz_kurz"] = lambda d: disc_group(d)[0]
 app.jinja_env.filters["kategorie"] = lambda d: disc_group(d)[0] or "–"
 STARTED_AT = datetime.now()
 LOG_KEEP_DAYS = 90          # Login- und Fehlerprotokoll so lange aufheben
@@ -2395,16 +2396,38 @@ def index():
                       JOIN matches m ON m.id=l.match_id JOIN teams t ON t.id=m.team_id
                       WHERE l.user_id=? AND l.rings IS NOT NULL ORDER BY m.date DESC LIMIT 5""", (u["id"],))
 
-    # Agenda: Wettkämpfe und Trainings dieser Woche in einer Liste
+    # Übersicht: oben, was eine Antwort braucht; darunter die nächsten 7 Tage kompakt
     today = date.today()
-    horizon = today + timedelta(days=6 - today.weekday())   # bis Sonntag dieser Woche
-    items, days = agenda(u["id"], today, horizon, only_mine=True)
-    pending = sum(1 for it in items if it["kind"] == "match" and it["is_member"] and not it["my_status"]) + \
-        sum(1 for it in items if it["kind"] == "training" and it["for_me"] and not it["cancelled"] and not it["my_status"])
-    later = matches_for(u["id"], date_from=(horizon + timedelta(days=1)).isoformat())
-    return render_template("index.html", my_teams=my_teams, days=days, pending=pending,
-                           n_matches=sum(1 for it in items if it["kind"] == "match"),
-                           n_trainings=sum(1 for it in items if it["kind"] == "training" and it["for_me"] and not it["cancelled"]),
+    week_end = today + timedelta(days=6)
+    items, _ = agenda(u["id"], today, today + timedelta(days=20), tr_to=week_end, only_mine=True)
+    is_open = lambda it: (it["is_member"] if it["kind"] == "match" else it["for_me"] and not it["cancelled"]) and not it["my_status"]
+    to_answer = [it for it in items if is_open(it)]
+    week = [it for it in items if it["date"] <= week_end.isoformat()]
+    for it in week:
+        it["open"] = is_open(it)
+    later_open = [it for it in to_answer if it["date"] > week_end.isoformat()]
+    days = []
+    for it in week:
+        if not days or days[-1]["date"] != it["date"]:
+            days.append({"date": it["date"], "items": []})
+        days[-1]["items"].append(it)
+    # Nächster eigener Wettkampf als Karte ganz oben
+    nxt = next((dict(m) for m in matches_for(u["id"], date_from=today.isoformat()) if m["is_member"]), None)
+    if nxt:
+        nxt["in_days"] = (date.fromisoformat(nxt["date"]) - today).days
+    # Mannschaftsführer: Stand der Rückmeldungen für den nächsten Wettkampf jeder Mannschaft
+    for t in my_teams:
+        if t["next"] and can_manage(t):
+            r = q("""SELECT COUNT(*) n, SUM(a.status='ja') ja, SUM(a.status='vielleicht') vl, SUM(a.status='nein') nein,
+                     (SELECT COUNT(*) FROM lineup WHERE match_id=?) lined
+                     FROM team_members tm LEFT JOIN availability a ON a.match_id=? AND a.user_id=tm.user_id
+                     WHERE tm.team_id=?""", (t["next"]["id"], t["next"]["id"], t["id"]), one=True)
+            t["next"]["stand"] = {k: r[k] or 0 for k in ("n", "ja", "vl", "nein", "lined")}
+            t["next"]["stand"]["offen"] = t["next"]["stand"]["n"] - t["next"]["stand"]["ja"] - t["next"]["stand"]["vl"] - t["next"]["stand"]["nein"]
+    later = matches_for(u["id"], date_from=(week_end + timedelta(days=1)).isoformat())
+    return render_template("index.html", my_teams=my_teams, days=days, to_answer=to_answer, later_open=later_open, nxt=nxt,
+                           n_matches=sum(1 for it in week if it["kind"] == "match"),
+                           n_trainings=sum(1 for it in week if it["kind"] == "training" and not it["cancelled"]),
                            next_later=later[0] if later else None, my_results=my_results)
 
 
