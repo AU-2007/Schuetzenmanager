@@ -20,6 +20,22 @@
   <button class="btn primary">Speichern</button>
 </form>
 
+<section id="logo">
+  <h2>Logo</h2>
+  <form method="post" action="{{ url_for('club_logo') }}" enctype="multipart/form-data" class="card stack narrow">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="logo-preview"><img src="{{ logo_url('icon-192.png') }}" alt="Aktuelles Logo" width="72" height="72">
+      <span class="small muted">{{ 'Eigenes Logo' if custom_logo else 'Neutrales Standard-Logo' }}. Es erscheint oben in der App, auf der Anmeldeseite, im Browser-Tab und auf dem Handy-Startbildschirm.</span></div>
+    <label>Neues Logo <span class="muted small">(PNG oder JPG, am besten quadratisch, durchsichtiger Hintergrund ist möglich)</span>
+      <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required></label>
+    <div class="inline wrap">
+      <button class="btn primary">Hochladen</button>
+      {% if custom_logo %}<button class="btn" name="action" value="standard" formnovalidate>Neutrales Logo verwenden</button>{% endif %}
+    </div>
+    <p class="small muted" style="margin:0">Das Logo wird nur auf diesem Server gespeichert (mit den Sicherungen), nicht im Code.</p>
+  </form>
+</section>
+
 <section>
   <h2>Stammdaten</h2>
   <div class="stats">

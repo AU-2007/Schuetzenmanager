@@ -1980,11 +1980,78 @@ def calendar_feed(token):
     return resp
 
 
+# ---------------------------------------------------------------- Vereinslogo
+# Im Repo liegt nur ein neutrales Logo (static/img). Ein eigenes Wappen lädt der Admin unter "Verein" hoch;
+# es liegt in data/logo/ (also in den Sicherungen, aber nie auf GitHub) und ersetzt überall das neutrale.
+LOGO_DIR = os.path.join(os.path.dirname(DB_PATH), "logo")
+LOGO_FILES = {"icon-512.png": 512, "icon-192.png": 192, "apple-touch-icon.png": 180, "favicon-32.png": 32}
+
+
+def logo_version():
+    try:
+        return int(os.path.getmtime(os.path.join(LOGO_DIR, "icon-512.png")))
+    except OSError:
+        return 0
+
+
+@app.template_global()
+def logo_url(name="icon-192.png"):
+    return url_for("logo", name=name, v=logo_version() or static_hash(f"img/{name}"))
+
+
+@app.route("/logo/<name>")
+def logo(name):
+    """Ohne Anmeldung (Anmeldeseite, Browser-Symbol, Startbildschirm). Nur die vier festen Dateinamen."""
+    if name not in LOGO_FILES:
+        abort(404)
+    if os.path.isfile(os.path.join(LOGO_DIR, name)):
+        return send_from_directory(LOGO_DIR, name, mimetype="image/png", max_age=365 * 24 * 3600)
+    return send_from_directory(os.path.join(app.static_folder, "img"), name, mimetype="image/png", max_age=365 * 24 * 3600)
+
+
+@app.route("/verein/logo", methods=["POST"])
+@admin_required
+def club_logo():
+    if request.form.get("action") == "standard":
+        for n in LOGO_FILES:
+            try:
+                os.unlink(os.path.join(LOGO_DIR, n))
+            except OSError:
+                pass
+        flash("Neutrales Logo wiederhergestellt.", "ok")
+        return redirect(url_for("club") + "#logo")
+    from PIL import Image, ImageOps
+    f = request.files.get("logo")
+    try:
+        img = Image.open(f.stream, formats=["JPEG", "PNG", "WEBP", "GIF"])
+        if img.width * img.height > 40_000_000:
+            raise ValueError("zu groß")
+        img = ImageOps.exif_transpose(img).convert("RGBA")
+        side = max(img.size)                       # auf ein Quadrat mit durchsichtigem Rand bringen
+        square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        square.paste(img, ((side - img.width) // 2, (side - img.height) // 2))
+    except Exception:
+        flash("Das Bild konnte nicht gelesen werden. Bitte ein PNG oder JPG nehmen.", "error")
+        return redirect(url_for("club") + "#logo")
+    os.makedirs(LOGO_DIR, exist_ok=True)
+    for n, size in LOGO_FILES.items():
+        out = square.resize((size, size), Image.LANCZOS)
+        if n == "apple-touch-icon.png":            # iPhone-Startbildschirm: ohne Durchsichtigkeit
+            bg = Image.new("RGB", out.size, (255, 255, 255))
+            bg.paste(out, mask=out)
+            out = bg
+        tmp = os.path.join(LOGO_DIR, f".{n}.tmp")
+        out.save(tmp, "PNG", optimize=True)
+        os.replace(tmp, os.path.join(LOGO_DIR, n))
+    flash("Logo gespeichert. Am Handy-Startbildschirm erscheint es erst, wenn die App dort neu hinzugefügt wird.", "ok")
+    return redirect(url_for("club") + "#logo")
+
+
 @app.route("/manifest.webmanifest")
 def web_manifest():
-    """Für „Zum Startbildschirm hinzufügen“: Name und Wappen des Vereins (ohne Anmeldung, keine persönlichen Daten)."""
+    """Für „Zum Startbildschirm hinzufügen“: Name und Logo des Vereins (ohne Anmeldung, keine persönlichen Daten)."""
     club = setting("club_name") or VEREIN_NAME
-    icon = lambda n, size: {"src": url_for("static", filename=f"img/{n}"), "sizes": size, "type": "image/png", "purpose": "any"}
+    icon = lambda n, size: {"src": logo_url(n), "sizes": size, "type": "image/png", "purpose": "any"}
     resp = app.response_class(json.dumps({
         "name": f"{club} – Mannschaften", "short_name": club[:24], "start_url": url_for("index"), "scope": "/",
         "display": "standalone", "background_color": "#ffffff", "theme_color": "#1f4d2e",
@@ -4380,7 +4447,7 @@ def club():
                   (SELECT COUNT(*) FROM opp_clubs) opps""", one=True)
     ranges = {k: range_setting(k) for k in RANGE_FIELDS}
     return render_template("club.html", values=values, FIELDS=CLUB_FIELDS, counts=counts, RANGE=RANGE_FIELDS, ranges=ranges,
-                           NAME_ORDERS=NAME_ORDERS, remind_days=setting("remind_days", "5, 2"))
+                           NAME_ORDERS=NAME_ORDERS, remind_days=setting("remind_days", "5, 2"), custom_logo=bool(logo_version()))
 
 
 # ---------------------------------------------------------------- Gegner (Verein -> Mannschaften -> Schützen)

@@ -780,3 +780,5 @@ fieldset.plain legend { padding: 0; margin-bottom: 4px; }
 .proxy-form:has(input[name=on]:not(:checked)) fieldset { opacity: .55; }
 .cert-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); }
 .cert-box.warn { background: var(--warn-soft, #fff4d6); }
+.logo-preview { display: flex; gap: 12px; align-items: center; }
+.logo-preview img { border-radius: 14px; flex: none; }

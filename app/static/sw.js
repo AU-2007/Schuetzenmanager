@@ -3,7 +3,7 @@ self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Mannschaft', body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Mannschaft', {
-    body: d.body || '', icon: '/static/img/icon-192.png', badge: '/static/img/icon-192.png',
+    body: d.body || '', icon: '/logo/icon-192.png', badge: '/logo/icon-192.png',
     tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }
   }));
 });

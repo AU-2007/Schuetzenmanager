@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/static/img/icon-192.png" alt="Vereinswappen" width="110">
+  <img src="app/static/img/icon-192.png" alt="Logo" width="110">
 </p>
 
 <h1 align="center">Mannschaftsverwaltung für den Schützenverein</h1>
@@ -18,6 +18,8 @@ bekommen eine Erinnerung aufs Handy und haben ihre Termine im eigenen Kalender.
 
 Die App läuft auf eurem eigenen Server (Proxmox, VPS oder ein kleiner Rechner im Vereinsheim), kostet nichts und gibt keine
 Daten an Dritte weiter.
+
+> ⚠️ Nutzung auf eigene Gefahr – siehe [Haftungsausschluss](#haftungsausschluss).
 
 **Das kann sie**
 
@@ -43,6 +45,7 @@ Daten an Dritte weiter.
 9. [Sicherheit](#sicherheit)
 10. [Hilfe bei Problemen](#hilfe-bei-problemen)
 11. [Für Entwickler](#für-entwickler)
+12. [Haftungsausschluss](#haftungsausschluss)
 
 ## Ablaufplan auf einen Blick
 
@@ -114,7 +117,8 @@ Danach ist die App unter `http://<BIND_IP>:8000` erreichbar. Melde dich mit dem 
 
 1. **Admin absichern:** Beim ersten Login ein eigenes Passwort festlegen. Danach verlangt die App einen zweiten Faktor –
    einen **Passkey** (Fingerabdruck, Gesicht, Handy-PIN) oder eine **Authenticator-App**. Die Wiederherstellungscodes aufschreiben.
-2. **Verein:** Unter *Verein* Name, Vereins-ID, Ort, Verband, Stände (LG/KK) und Minuten pro Durchgang eintragen.
+2. **Verein:** Unter *Verein* Name, Vereins-ID, Ort, Verband, Stände (LG/KK) und Minuten pro Durchgang eintragen und
+   das eigene Vereinslogo hochladen.
 3. **Mitglieder:** Unter *Benutzer* anlegen oder per CSV importieren (z. B. DISAG-Stammdaten-Export). Jeder bekommt ein
    Startpasswort und muss es beim ersten Login ändern.
 4. **Mannschaften:** Anlegen, Disziplin wählen (LG, LP, KK …) und einen Mannschaftsführer zuweisen.
@@ -301,7 +305,8 @@ Der RWK-Onlinemelder hat keine Schnittstelle. Die App bindet ihn so an:
     **„Synchronisieren“ einschalten**, dann erscheinen die Termine auch im Samsung-Kalender.
   - **PC:** Google Kalender oder Outlook.
   - Ohne Abo: Nach jeder Zusage erscheint **„📅 In meinen Kalender eintragen“** für diesen einen Termin.
-- **Vereinswappen:** Die Dateien in `app/static/img/` gleichen Namens ersetzen (quadratisch) und neu bauen.
+- **Vereinslogo:** Mitgeliefert wird ein neutrales Logo. Unter *Verein → Logo* lädt der Admin das eigene Wappen hoch. Es
+  wird nur auf dem eigenen Server gespeichert (`data/logo/`, mit den Sicherungen) und erscheint überall in der App.
 
 </details>
 
@@ -373,3 +378,28 @@ sudo python3 tests/run_all.py --root  # zusätzlich Wartungsskripte
 
 Bei jedem Push laufen alle Tests automatisch auf GitHub (Reiter „Actions“). `.env` und `data/` stehen in der `.gitignore`
 und landen nie im Repository.
+
+## Haftungsausschluss
+
+Diese Software ist ein privates, ehrenamtliches Projekt und wird kostenlos und **ohne jede Gewährleistung** zur Verfügung
+gestellt – so, wie sie ist. Es gibt keine Zusage, dass sie fehlerfrei, sicher, dauerhaft verfügbar oder für einen bestimmten
+Zweck geeignet ist.
+
+Die Nutzung, die Installation und der Betrieb erfolgen **auf eigene Gefahr und in eigener Verantwortung**. Der Autor haftet
+nicht für Schäden jeglicher Art, die durch die Nutzung oder Nichtnutzung entstehen oder entstehen könnten, insbesondere nicht für:
+
+- Verlust oder Beschädigung von Daten (sichert eure Daten regelmäßig und unabhängig von dieser App),
+- Sicherheitsvorfälle, unbefugte Zugriffe oder Ausfälle des Servers,
+- Schäden an Server, Betriebssystem oder anderer Software, z. B. durch Updates oder Wartungsskripte,
+- falsche, unvollständige oder verspätete Termine, Aufstellungen, Ergebnisse oder Meldungen (z. B. an den
+  RWK-Onlinemelder) sowie daraus folgende Wertungen, Strafen oder Kosten,
+- Folgeschäden und entgangenen Nutzen.
+
+Dies gilt, soweit gesetzlich zulässig. Unberührt bleibt die Haftung bei Vorsatz und grober Fahrlässigkeit sowie bei
+Verletzung von Leben, Körper oder Gesundheit.
+
+Wer die App betreibt, ist selbst **Verantwortlicher im Sinne der DSGVO** für die dort gespeicherten personenbezogenen
+Daten (Namen, Pass-Nummern, Ergebnisse, Anmeldeprotokolle) und muss die Mitglieder entsprechend informieren.
+
+Die App steht in keiner Verbindung zu Schützenverbänden, zum RWK-Onlinemelder, zu DISAG, Cloudflare oder anderen genannten
+Anbietern. Genannte Namen und Marken gehören ihren jeweiligen Inhabern.

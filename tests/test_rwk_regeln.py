@@ -81,7 +81,7 @@ check("2/10 Einsätze" in b, "starts shown for Dora")
 body = a.get(f"/wettkampf/{mid}").get_data(as_text=True)
 check(body.count("an LG 1 gebunden") >= 2, "persistent warning + row pill")
 # Relegation: keine Prüfung
-r = post(a, f"/wettkampf/{mid}/bearbeiten", {"date": "2026-11-20", "time": "19:00", "opponent": "X", "home": "1", "relegation": "1"}, follow_redirects=True)
+r = post(a, f"/wettkampf/{mid}/bearbeiten", {"date": "2026-11-20", "time": "19:00", "opponent": "X", "home": "1", "relegation": "1", "confirm_past": "1"}, follow_redirects=True)
 check(db.execute("SELECT relegation FROM matches WHERE id=?", (mid,)).fetchone()[0] == 1, "relegation saved")
 body = a.get(f"/wettkampf/{mid}").get_data(as_text=True)
 check("RWK-Ordnung VII" not in body and "zählt nicht" in body, "relegation not checked")

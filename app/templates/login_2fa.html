@@ -2,7 +2,7 @@
 {% block title %}Anmelden{% endblock %}
 {% block content %}
 <div class="login">
-  <img class="login-logo" src="{{ url_for('static', filename='img/icon-512.png') }}" alt="Vereinswappen" width="110" height="110">
+  <img class="login-logo" src="{{ logo_url('icon-512.png') }}" alt="Logo" width="110" height="110">
   <h1>Bestätigen</h1>
   <p class="muted">Hallo {{ u|vorname }}, bitte bestätige noch, dass du es bist.</p>
   {% if passkeys %}
