@@ -37,6 +37,8 @@ chown -R 1000:1000 "$DATA_DIR"   # folgt keinen Symlinks; stellt sicher, dass de
 as_app cp --remove-destination "$tmp/verein.db" "$DATA_DIR/verein.db"
 as_app rm -f "$DATA_DIR/verein.db-wal" "$DATA_DIR/verein.db-shm"
 [ -d "$tmp/avatars" ] && { as_app rm -rf "$DATA_DIR/avatars"; as_app cp -rP "$tmp/avatars" "$DATA_DIR/avatars"; }
+[ -d "$tmp/logo" ] && [ ! -L "$tmp/logo" ] && { as_app rm -rf "$DATA_DIR/logo"; as_app cp -rP "$tmp/logo" "$DATA_DIR/logo"; }
+[ -f "$tmp/vapid.pem" ] && [ ! -L "$tmp/vapid.pem" ] && as_app cp --remove-destination "$tmp/vapid.pem" "$DATA_DIR/vapid.pem"
 [ -f "$tmp/secret_key" ] && [ ! -L "$tmp/secret_key" ] && as_app cp --remove-destination "$tmp/secret_key" "$DATA_DIR/.secret_key"
 if [ -f "$tmp/env" ] && ! cmp -s "$tmp/env" "$APP_DIR/.env"; then
   cp "$tmp/env" "$BACKUP_DIR/env-aus-$(basename "$file" .tar.gz)"; chmod 600 "$BACKUP_DIR/env-aus-$(basename "$file" .tar.gz)"

@@ -1,0 +1,31 @@
+name: Wiki
+# Überträgt docs/wiki/ ins GitHub-Wiki. Die Seiten werden im Repository gepflegt, nicht im Wiki selbst.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: wiki
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ins Wiki übertragen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki; then
+            echo "::warning::Das Wiki gibt es noch nicht. Einmal im Browser unter Wiki → 'Create the first page' speichern, dann diesen Workflow neu starten."
+            exit 0
+          fi
+          rsync -a --delete --exclude .git docs/wiki/ wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Wiki ist aktuell."; exit 0; fi
+          git commit -q -m "Wiki aus docs/wiki (${GITHUB_SHA::7})"
+          git push -q

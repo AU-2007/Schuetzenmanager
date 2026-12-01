@@ -1,0 +1,1 @@
+Schützenmanager · [Code](https://github.com/AU-2007/Schuetzenmanager) · [Fehler melden](https://github.com/AU-2007/Schuetzenmanager/issues) · Nutzung auf eigene Gefahr, siehe [Haftungsausschluss](https://github.com/AU-2007/Schuetzenmanager#haftungsausschluss) · Diese Seiten werden aus `docs/wiki/` erzeugt.

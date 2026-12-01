@@ -6,6 +6,7 @@
 
 <p align="center">
   Termine, Zu- und Absagen, Aufstellungen und Ringergebnisse für den Rundenwettkampf. Läuft auf Handy, Tablet und PC.<br>
+  <a href="https://github.com/AU-2007/Schuetzenmanager/wiki"><b>Wiki</b></a> ·
   <a href="https://github.com/AU-2007/Schuetzenmanager/actions/workflows/tests.yml"><img src="https://github.com/AU-2007/Schuetzenmanager/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
 </p>
 
@@ -33,6 +34,8 @@ Sie kostet nichts, und die Daten bleiben bei euch.
 - Wartung: Updates, Sicherungen und Zurückrollen per Knopf in der App
 
 ## Inhalt
+
+Ausführliche Anleitungen für Schützen, Mannschaftsführer und Admins stehen im **[Wiki](https://github.com/AU-2007/Schuetzenmanager/wiki)**.
 
 1. [Ablaufplan auf einen Blick](#ablaufplan-auf-einen-blick)
 2. [Installation](#1-installation)
@@ -240,7 +243,7 @@ Er kennt nur eine feste Liste von Aktionen und arbeitet einen Auftrag nach dem a
 | `./update.sh` | Neue Version holen, vorher sichern, neu bauen, Start prüfen. Bei einem Fehler geht es automatisch zurück. `--force`: neu bauen, `--rollback <commit>`: frühere Version |
 | `./scripts/wartung.sh` | Alles auf einmal: Sicherung, Linux-Updates, Neubau, Aufräumen, Gesundheitscheck |
 | `./scripts/status.sh` | Überblick: App, letzte Sicherung, Updates, Neustart nötig, Firewall, fail2ban, SSH |
-| `./scripts/backup.sh` | Sicherung jetzt (Datenbank, Profilbilder, `.env`) |
+| `./scripts/backup.sh` | Sicherung jetzt (Datenbank, Profilbilder, Logo, Push-Schlüssel, `.env`) |
 | `./scripts/restore.sh` | Sicherungen anzeigen; mit Dateiname zurückspielen |
 | `./scripts/linux-updates.sh` | Linux-Updates jetzt installieren |
 | `./scripts/pruefen.sh` | Nur prüfen, ob es Updates gibt |

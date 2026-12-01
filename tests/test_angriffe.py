@@ -100,12 +100,14 @@ check("GEHEIM" not in "".join(open(os.path.join(l, f)).read() for f in os.listdi
 root, app, victim, vdir, bdir, env = fresh()
 d = os.path.join(app, "data")
 db = sqlite3.connect(d + "/verein.db"); db.execute("create table t(x)"); db.commit(); db.close(); os.chown(d + "/verein.db", 1000, 1000)
-as_attacker(lambda: (os.symlink(victim, d + "/.secret_key"), os.symlink(vdir, d + "/avatars")))
+as_attacker(lambda: (os.symlink(victim, d + "/.secret_key"), os.symlink(vdir, d + "/avatars"),
+                     os.symlink(vdir, d + "/logo"), os.symlink(victim, d + "/vapid.pem")))
 r = subprocess.run(["bash", app + "/scripts/backup.sh", "manuell"], env=env, capture_output=True, text=True)
 check(r.returncode == 0, "backup rc " + r.stdout + r.stderr)
 arch = [f for f in os.listdir(bdir) if f.endswith(".tar.gz")][0]
 listing = subprocess.run(["tar", "-tzvf", os.path.join(bdir, arch)], capture_output=True, text=True).stdout
-check("secret_key" not in listing and "avatars" not in listing, "symlinks not backed up: " + listing)
+check("secret_key" not in listing and "avatars" not in listing and "logo" not in listing and "vapid" not in listing,
+      "symlinks not backed up: " + listing)
 check(intact(victim), "backup: victim intact")
 # verein.db selbst als Symlink auf root-Datei: Sicherung schlägt fehl statt sie zu lesen
 os.unlink(d + "/verein.db"); as_attacker(lambda: os.symlink(victim, d + "/verein.db"))
@@ -117,12 +119,16 @@ root, app, victim, vdir, bdir, env = fresh()
 d = os.path.join(app, "data")
 db = sqlite3.connect(d + "/verein.db"); db.execute("create table t(x)"); db.commit(); db.close(); os.chown(d + "/verein.db", 1000, 1000)
 open(d + "/.secret_key", "w").write("k"); os.chown(d + "/.secret_key", 1000, 1000)
+open(d + "/vapid.pem", "w").write("PUSH"); os.chown(d + "/vapid.pem", 1000, 1000)
+os.makedirs(d + "/logo"); open(d + "/logo/icon-512.png", "w").write("LOGO")
+for x in (d + "/logo", d + "/logo/icon-512.png"): os.chown(x, 1000, 1000)
 r = subprocess.run(["bash", app + "/scripts/backup.sh", "manuell"], env=env, capture_output=True, text=True)
 check(r.returncode == 0, "backup for restore " + r.stderr)
 arch = os.path.join(bdir, [f for f in os.listdir(bdir) if f.endswith(".tar.gz")][0])
-for f in ("verein.db", ".secret_key", "verein.db-wal"):
+for f in ("verein.db", ".secret_key", "verein.db-wal", "vapid.pem"):
     try: os.unlink(os.path.join(d, f))
     except FileNotFoundError: pass
+shutil.rmtree(d + "/logo")
 victim2 = victim + "2"; shutil.copy2(victim, victim2)
 as_attacker(lambda: (os.symlink(victim, d + "/verein.db"), os.symlink(victim2, d + "/.secret_key"),
                      os.symlink(victim, d + "/verein.db-wal")))
@@ -131,4 +137,5 @@ check(r.returncode == 0, "restore rc " + r.stdout[-500:] + r.stderr[-500:])
 check(intact(victim) and open(victim2).read() == "root:GEHEIM\n" and os.stat(victim2).st_uid == 0, "restore: victims intact")
 check(not os.path.islink(d + "/verein.db") and sqlite3.connect(d + "/verein.db").execute("select count(*) from t").fetchone()[0] == 0, "db restored as real file")
 check(open(d + "/.secret_key").read() == "k" and not os.path.islink(d + "/.secret_key"), "secret restored")
+check(open(d + "/vapid.pem").read() == "PUSH" and open(d + "/logo/icon-512.png").read() == "LOGO", "logo + push key restored")
 print("ANGRIFFE ABGEWEHRT:", ok)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sicherung der App: Datenbank (konsistent, im laufenden Betrieb), Profilbilder, .env.
+# Sicherung der App: Datenbank (konsistent, im laufenden Betrieb), Profilbilder, Logo, Push-Schlüssel, .env.
 #   ./scripts/backup.sh [art]
 # art: taeglich (Zeitplan, KEEP_DAYS Tage aufbewahrt), neubau (vor jedem Neubau, immer die letzten 3),
 #      manuell (aus der App oder von Hand, die letzten 5), vor-wiederherstellung (die letzten 3)
@@ -35,6 +35,11 @@ cp "$APP_DIR/.env" "$tmp/env" 2>/dev/null && files+=(env)
   && as_app cp "$DATA_DIR/.secret_key" "$tmp/secret_key" && files+=(secret_key)
 [ -d "$DATA_DIR/avatars" ] && [ ! -L "$DATA_DIR/avatars" ] \
   && as_app cp -rP "$DATA_DIR/avatars" "$tmp/avatars" && files+=(avatars)
+[ -d "$DATA_DIR/logo" ] && [ ! -L "$DATA_DIR/logo" ] \
+  && as_app cp -rP "$DATA_DIR/logo" "$tmp/logo" && files+=(logo)
+# Schlüssel der Push-Benachrichtigungen: ohne ihn müssten alle die Benachrichtigungen neu einschalten
+[ -f "$DATA_DIR/vapid.pem" ] && [ ! -L "$DATA_DIR/vapid.pem" ] \
+  && as_app cp "$DATA_DIR/vapid.pem" "$tmp/vapid.pem" && files+=(vapid.pem)
 
 out="$BACKUP_DIR/schuetzen-$art-$stamp.tar.gz"
 tar -czf "$out.part" -C "$tmp" "${files[@]}" && mv "$out.part" "$out"

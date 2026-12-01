@@ -1,0 +1,65 @@
+# Für Schützen
+
+## Zu- oder absagen
+
+Unter *Übersicht* stehen die Termine dieser Woche, unter *Termine* alle weiteren. Termin antippen und
+**Zusage**, **Vielleicht** oder **Absage** wählen. Die Antwort lässt sich jederzeit ändern. Die Seite bleibt dabei an
+der Stelle, an der du warst.
+
+Bei einem Training gibt es statt „Vielleicht“ die Antwort **Später** (du kommst nach). Ist das Training voll, geht nur
+noch Absage.
+
+## Meine Mannschaften
+
+Unten auf der Übersicht siehst du, in welchen Mannschaften du **Stammschütze** oder **Ersatzschütze** bist, wann der
+nächste Wettkampf ist und ob du schon aufgestellt bist.
+
+## Erinnerungen aufs Handy
+
+*Profil → Benachrichtigungen aufs Handy → Auf diesem Gerät einschalten* und erlauben. Mit *Test-Nachricht schicken*
+prüfst du, ob es klappt. Danach erinnert dich die App vor Wettkämpfen, bei denen du noch nicht geantwortet hast, und sagt
+Bescheid, wenn du aufgestellt wirst.
+
+Auf dem **iPhone** geht das nur, wenn die App auf dem Home-Bildschirm liegt: in Safari *Teilen → Zum Home-Bildschirm*,
+dann von dort öffnen.
+
+## Termine im Handy-Kalender
+
+*Profil → Termine im Handy-Kalender → Kalender verbinden*. Die Seite erkennt dein Gerät.
+
+- **iPhone, iPad, Mac:** *Zum Kalender hinzufügen → Abonnieren*.
+- **Android und Samsung:** *Mit Google-Kalender verbinden → Hinzufügen*. Danach in der Google-Kalender-App unter
+  *Einstellungen* den neuen Kalender antippen und **Synchronisieren** einschalten. Sonst bleibt er auf dem Handy leer.
+  Ist er synchronisiert, erscheint er auch im Samsung-Kalender.
+- **PC:** Google Kalender oder Outlook.
+
+Zusagen erscheinen von selbst, Absagen verschwinden. Google holt neue Termine nur alle paar Stunden ab. Wer es sofort
+will: Nach jeder Zusage erscheint der Knopf *In meinen Kalender eintragen* für genau diesen Termin.
+
+## Urlaub oder krank
+
+*Profil → Abwesenheit*, Von und Bis wählen und eintragen. Alle Wettkämpfe in dem Zeitraum werden abgesagt, auch solche,
+die erst später angelegt werden. Der Mannschaftsführer sieht „Abwesend“. Löschst du die Abwesenheit, sind die Termine
+wieder offen.
+
+## Fahrgemeinschaft
+
+Bei Auswärtswettkämpfen gibt es den Abschnitt *Fahrgemeinschaft*: *Ich fahre* (mit freien Plätzen), *Brauche Mitfahrt*
+oder *Eigene Anreise*. Alle sehen, wer fährt und wo noch Platz ist.
+
+## Statistik
+
+Oben rechts auf deinen Namen, dann *Meine Statistik*: Schnitt, Bestwert, die letzten fünf Ergebnisse und der Verlauf als
+Kurve, getrennt nach Disziplin und Saison.
+
+## Anmelden mit Passkey
+
+Oben rechts auf deinen Namen, dann *Sicherheit & Anmeldung*. Namen eintippen, *Passkey einrichten* und mit Fingerabdruck,
+Gesicht oder PIN bestätigen. Danach reicht auf der Anmeldeseite *Mit Passkey anmelden*. Die Wiederherstellungscodes
+aufschreiben.
+
+Für Schützen ist das freiwillig. Wer keinen Passkey nutzen kann, nimmt eine Authenticator-App.
+
+## Passwort vergessen
+
+Der Admin setzt dir ein neues. Beim nächsten Login musst du es ändern.
