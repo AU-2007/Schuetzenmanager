@@ -7,6 +7,18 @@
 </div>
 
 
+{% if setup %}
+<section id="einrichtung">
+  <h2>Einrichtung <span class="muted small">{{ setup|selectattr(1)|list|length }} von {{ setup|length }} erledigt</span></h2>
+  <div class="card todo-list">
+    {% for label, done, href in setup %}
+    <a class="todo-row" href="{{ href }}"><span class="pill {{ 'av-ja' if done else 'av-vielleicht' }}">{{ 'Erledigt' if done else 'Offen' }}</span>{{ label }}</a>
+    {% endfor %}
+  </div>
+  <p class="muted small">Die Liste verschwindet, sobald alles erledigt ist. Schritt für Schritt erklärt unter <a href="{{ url_for('help_page') }}">Anleitungen</a>.</p>
+</section>
+{% endif %}
+
 {# ---------- Kennzahlen ---------- #}
 <div class="kpis">
   <div class="kpi"><b>{{ online|length }}</b><span>gerade online</span></div>

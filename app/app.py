@@ -11,6 +11,7 @@ import calendar
 import functools
 import math
 import hashlib
+import io
 import json
 import os
 import re
@@ -481,6 +482,12 @@ MIGRATIONS = [
     ("users", "webauthn_handle", "TEXT"),                  # zufällige Kennung für Passkeys
     ("users", "push_remind", "INTEGER NOT NULL DEFAULT 1"),  # Erinnerung an offene Rückmeldungen
     ("users", "push_lineup", "INTEGER NOT NULL DEFAULT 1"),  # Nachricht, wenn aufgestellt
+    ("users", "email", "TEXT NOT NULL DEFAULT ''"),          # für Benachrichtigungen per E-Mail
+    ("users", "email_ok", "INTEGER NOT NULL DEFAULT 0"),     # 1 = Adresse per Link bestätigt
+    ("users", "email_token", "TEXT"),                        # Bestätigungslink (einmalig)
+    ("users", "notify_remind", "TEXT"),                      # push | email | beides | aus (NULL = alter Push-Schalter)
+    ("users", "notify_lineup", "TEXT"),
+    ("users", "notify_absage", "TEXT"),
     ("availability", "auto", "INTEGER NOT NULL DEFAULT 0"),  # 1 = durch Abwesenheit gesetzt
     ("teams", "archived", "INTEGER NOT NULL DEFAULT 0"),     # 1 = frühere Saison (Archiv)
 ]
@@ -1318,17 +1325,140 @@ def push_to(uids, title, body, url="/", tag=None, conn=None):
     return sent
 
 
-def push_async(uids, title, body, url="/", tag=None):
-    if PUSH_TEST_HOOK is not None:
-        PUSH_TEST_HOOK(list(uids), title, body, url)
-        return
-    def job(*args):
-        with app.app_context():
-            push_to(*args)
-    threading.Thread(target=job, args=(list(uids), title, body, url, tag), daemon=True).start()
-
-
 PUSH_TEST_HOOK = None      # Tests: Nachrichten abfangen statt zu senden
+MAIL_TEST_HOOK = None      # Tests: E-Mails abfangen statt zu senden
+
+# ---------------------------------------------------------------- Benachrichtigungen (Push und/oder E-Mail)
+NOTIFY_KINDS = {
+    "remind": ("Erinnerung, wenn ich bei einem Wettkampf noch nicht geantwortet habe", "push_remind"),
+    "lineup": ("Wenn ich aufgestellt werde", "push_lineup"),
+    "absage": ("Wenn ein aufgestellter Schütze absagt (für Mannschaftsführer)", None),
+}
+NOTIFY_CHANNELS = {"push": "Push aufs Handy", "email": "E-Mail", "beides": "Push und E-Mail", "aus": "Aus"}
+
+
+def notify_channel(u, kind):
+    v = u[f"notify_{kind}"]
+    if v in NOTIFY_CHANNELS:
+        return v
+    legacy = NOTIFY_KINDS[kind][1]          # vor der E-Mail-Auswahl gab es nur Push an/aus
+    return "aus" if legacy and not u[legacy] else "push"
+
+
+def notify_targets(conn, uids, kind):
+    """-> [(user, push?, email?)] nur für Benutzer, die auf mindestens einem Weg erreichbar sind."""
+    uids = list(dict.fromkeys(uids))
+    if not uids:
+        return []
+    rows = conn.execute(f"""SELECT u.*, EXISTS(SELECT 1 FROM push_subs s WHERE s.user_id=u.id) has_push
+                            FROM users u WHERE u.active=1 AND u.id IN ({','.join('?' * len(uids))})""", uids).fetchall()
+    out = []
+    for u in rows:
+        ch = notify_channel(u, kind)
+        push = ch in ("push", "beides") and bool(u["has_push"])
+        mail = ch in ("email", "beides") and bool(u["email_ok"]) and bool(u["email"]) and mail_ready()
+        if push or mail:
+            out.append((u, push, mail))
+    return out
+
+
+def notify_now(conn, uids, kind, title, body, url="/", tag=None):
+    """Sofort senden (Hintergrund-Thread oder Test). Gibt die Zahl der erreichten Benutzer zurück."""
+    targets = notify_targets(conn, uids, kind)
+    push_uids = [u["id"] for u, push, _ in targets if push]
+    if push_uids:
+        push_to(push_uids, title, body, url, tag, conn=conn)
+    base = setting("public_url")
+    for u, _, mail in targets:
+        if mail:
+            text = f"Hallo {first_name_of(u)},\n\n{body}\n"
+            if base:
+                text += f"\n{base}{url}\n"
+            text += ("\n-- \nDiese Nachricht kommt von der Mannschaftsverwaltung. Einstellen oder abschalten im Profil unter "
+                     "„Benachrichtigungen“" + (f": {base}/profil#push" if base else "."))
+            send_mail(u["email"], title, text)
+    return len(targets)
+
+
+def notify(uids, kind, title, body, url="/", tag=None):
+    """Im Hintergrund senden, damit die Seite nicht wartet."""
+    uids = list(uids)
+    if PUSH_TEST_HOOK is not None:   # Tests: synchron, ohne Netz; Hook bekommt alle, die die Nachricht wollen
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute(f"SELECT * FROM users WHERE id IN ({','.join('?' * len(uids))})", uids).fetchall() if uids else []
+            reach = [u["id"] for u in rows if notify_channel(u, kind) != "aus"]
+            if MAIL_TEST_HOOK is not None:
+                for u, _, mail in notify_targets(conn, uids, kind):
+                    if mail:
+                        send_mail(u["email"], title, body)
+        finally:
+            conn.close()
+        if reach:
+            PUSH_TEST_HOOK(reach, title, body, url)
+        return
+
+    def job():
+        with app.app_context():
+            conn = sqlite3.connect(DB_PATH)
+            conn.row_factory = sqlite3.Row
+            try:
+                notify_now(conn, uids, kind, title, body, url, tag)
+            finally:
+                conn.close()
+    threading.Thread(target=job, daemon=True).start()
+
+
+# ---------------------------------------------------------------- E-Mail (SMTP)
+def mail_cfg():
+    host = setting("smtp_host")
+    if not host:
+        return None
+    return {"host": host, "port": int(setting("smtp_port") or 587), "user": setting("smtp_user"),
+            "password": setting("smtp_pass"), "sender": setting("smtp_from") or setting("smtp_user"),
+            "security": setting("smtp_security") or "starttls"}
+
+
+def mail_ready():
+    c = mail_cfg()
+    return bool(c and c["sender"])
+
+
+def send_mail(to, subject, text):
+    """Schickt eine Text-Mail. Gibt True/False zurück, wirft nie."""
+    if MAIL_TEST_HOOK is not None:
+        MAIL_TEST_HOOK(to, subject, text)
+        return True
+    cfg = mail_cfg()
+    if not cfg or not cfg["sender"] or not to:
+        return False
+    import smtplib
+    import ssl as _ssl
+    from email.message import EmailMessage
+    from email.utils import formataddr, make_msgid
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = formataddr((setting("club_name") or VEREIN_NAME, cfg["sender"]))
+    msg["To"] = to
+    msg["Message-ID"] = make_msgid()
+    msg.set_content(text)
+    try:
+        ctx = _ssl.create_default_context()
+        if cfg["security"] == "ssl":
+            s = smtplib.SMTP_SSL(cfg["host"], cfg["port"], timeout=20, context=ctx)
+        else:
+            s = smtplib.SMTP(cfg["host"], cfg["port"], timeout=20)
+            if cfg["security"] == "starttls":
+                s.starttls(context=ctx)
+        with s:
+            if cfg["user"]:
+                s.login(cfg["user"], cfg["password"])
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        app.logger.warning("E-Mail an %s fehlgeschlagen: %s", to, e)
+        return False
 
 
 def push_once(conn, kind, ref, uid):
@@ -1363,16 +1493,16 @@ def _run_reminders(now=None):
             day = (now.date() + timedelta(days=d)).isoformat()
             rows = conn.execute("""SELECT m.id, m.date, m.time, m.opponent, m.home, t.name team, tm.user_id
                 FROM matches m JOIN teams t ON t.id=m.team_id JOIN team_members tm ON tm.team_id=t.id
-                JOIN users u ON u.id=tm.user_id AND u.active=1 AND u.push_remind=1
-                WHERE m.date=? AND NOT EXISTS (SELECT 1 FROM availability a WHERE a.match_id=m.id AND a.user_id=tm.user_id)
-                AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id=tm.user_id)""", (day,)).fetchall()
+                WHERE m.date=? AND NOT EXISTS (SELECT 1 FROM availability a WHERE a.match_id=m.id AND a.user_id=tm.user_id)""",
+                                (day,)).fetchall()
+            reach = {u["id"] for u, _, _ in notify_targets(conn, [r["user_id"] for r in rows], "remind")}
             for r in rows:
-                if push_once(conn, "remind", f"{r['id']}:{d}", r["user_id"]):
+                if r["user_id"] in reach and push_once(conn, "remind", f"{r['id']}:{d}", r["user_id"]):
                     conn.commit()
                     when = "morgen" if d == 1 else f"in {d} Tagen"
-                    push_to([r["user_id"]], "Bitte zu- oder absagen",
-                            f"{r['team']} {'vs.' if r['home'] else '@'} {r['opponent']} – {when} ({push_date(r['date'])}, {r['time']} Uhr)",
-                            f"/wettkampf/{r['id']}", tag=f"m{r['id']}", conn=conn)
+                    notify_now(conn, [r["user_id"]], "remind", "Bitte zu- oder absagen",
+                               f"{r['team']} {'vs.' if r['home'] else '@'} {r['opponent']}, {when} ({push_date(r['date'])}, {r['time']} Uhr)",
+                               f"/wettkampf/{r['id']}", tag=f"m{r['id']}")
                     n += 1
         conn.execute("DELETE FROM push_log WHERE at < ?", ((now - timedelta(days=120)).isoformat(),))
         conn.commit()
@@ -1456,20 +1586,115 @@ def push_unsubscribe():
 @app.route("/push/test", methods=["POST"])
 @login_required
 def push_test():
+    """Test auf allen eingerichteten Wegen (unabhängig von der Auswahl je Benachrichtigung)."""
     u = current_user()
     n = push_to([u["id"]], "Test-Benachrichtigung", "So sehen Erinnerungen aus. Alles eingerichtet!", "/profil#push")
-    flash(f"Test an {n} Gerät{'e' if n != 1 else ''} geschickt." if n else
-          "Konnte nichts senden. Benachrichtigungen auf diesem Gerät neu aktivieren.", "ok" if n else "error")
+    parts = [f"Push an {n} Gerät{'e' if n != 1 else ''}"] if n else []
+    if u["email_ok"] and u["email"] and send_mail(u["email"], "Test-Benachrichtigung",
+                                                  f"Hallo {first_name_of(u)},\n\nso sehen Benachrichtigungen per E-Mail aus. Alles eingerichtet!"):
+        parts.append(f"E-Mail an {u['email']}")
+    flash("Test geschickt: " + " und ".join(parts) + "." if parts else
+          "Konnte nichts senden. Push auf diesem Gerät einschalten oder eine E-Mail-Adresse bestätigen.", "ok" if parts else "error")
     return redirect(url_for("profile") + "#push")
 
 
 @app.route("/push/einstellungen", methods=["POST"])
 @login_required
 def push_prefs():
-    ex("UPDATE users SET push_remind=?, push_lineup=? WHERE id=?",
-       (1 if request.form.get("push_remind") else 0, 1 if request.form.get("push_lineup") else 0, current_user()["id"]))
-    flash("Gespeichert.", "ok")
+    u = current_user()
+    vals = {}
+    for kind in NOTIFY_KINDS:
+        v = request.form.get(f"notify_{kind}", "push")
+        vals[kind] = v if v in NOTIFY_CHANNELS else "push"
+    ex("UPDATE users SET notify_remind=?, notify_lineup=?, notify_absage=? WHERE id=?",
+       (vals["remind"], vals["lineup"], vals["absage"], u["id"]))
+    if any(v in ("email", "beides") for v in vals.values()) and not u["email_ok"]:
+        flash("Gespeichert. Für E-Mails bitte noch unten eine Adresse eintragen und bestätigen.", "info")
+    else:
+        flash("Gespeichert.", "ok")
     return redirect(url_for("profile") + "#push")
+
+
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$")
+
+
+@app.route("/email", methods=["POST"])
+@login_required
+def email_set():
+    u = current_user()
+    addr = request.form.get("email", "").strip()
+    if not addr:
+        ex("UPDATE users SET email='', email_ok=0, email_token=NULL WHERE id=?", (u["id"],))
+        flash("E-Mail-Adresse entfernt.", "ok")
+        return redirect(url_for("profile") + "#push")
+    if not EMAIL_RE.match(addr):
+        flash("Die E-Mail-Adresse ist ungültig.", "error")
+        return redirect(url_for("profile") + "#push")
+    if not mail_ready():
+        flash("Der Verein hat den E-Mail-Versand noch nicht eingerichtet. Bitte den Admin fragen.", "error")
+        return redirect(url_for("profile") + "#push")
+    last = session.get("mail_sent_at", 0)
+    if time.time() - last < 60:
+        flash("Bitte eine Minute warten, bevor du noch eine Bestätigung anforderst.", "info")
+        return redirect(url_for("profile") + "#push")
+    token = secrets.token_urlsafe(32)
+    ex("UPDATE users SET email=?, email_ok=0, email_token=? WHERE id=?", (addr, token, u["id"]))
+    link = url_for("email_confirm", token=token, _external=True)
+    session["mail_sent_at"] = time.time()
+    ok = send_mail(addr, "E-Mail-Adresse bestätigen",
+                   f"Hallo {first_name_of(u)},\n\nbitte bestätige deine E-Mail-Adresse für die Mannschaftsverwaltung:\n\n{link}\n\n"
+                   "Wenn du das nicht warst, kannst du diese Mail einfach ignorieren.")
+    flash(f"Wir haben dir einen Bestätigungslink an {addr} geschickt." if ok else
+          "Die Mail ließ sich nicht verschicken. Bitte später noch einmal versuchen oder den Admin fragen.", "ok" if ok else "error")
+    return redirect(url_for("profile") + "#push")
+
+
+@app.route("/email/bestaetigen/<token>")
+def email_confirm(token):
+    """Link aus der Mail, funktioniert auch auf einem anderen Gerät ohne Anmeldung."""
+    if len(token) < 30:
+        abort(404)
+    row = q("SELECT id, email FROM users WHERE email_token=?", (token,), one=True)
+    if not row:
+        flash("Der Link ist ungültig oder wurde schon benutzt.", "error")
+    else:
+        ex("UPDATE users SET email_ok=1, email_token=NULL WHERE id=?", (row["id"],))
+        flash(f"Danke! {row['email']} ist bestätigt. Welche Nachrichten per E-Mail kommen, stellst du im Profil ein.", "ok")
+    return redirect(url_for("profile") + "#push" if session.get("uid") else url_for("login"))
+
+
+@app.route("/verein/email", methods=["POST"])
+@admin_required
+def club_mail():
+    f = request.form
+    if f.get("action") == "test":
+        u = current_user()
+        to = f.get("to", "").strip() or u["email"]
+        if not EMAIL_RE.match(to or ""):
+            flash("Bitte eine E-Mail-Adresse für den Test angeben.", "error")
+        elif send_mail(to, "Test aus der Mannschaftsverwaltung", "Der E-Mail-Versand funktioniert."):
+            flash(f"Test-Mail an {to} verschickt.", "ok")
+        else:
+            flash("Versand fehlgeschlagen. Server, Port, Verschlüsselung und Zugangsdaten prüfen (Details im Fehlerprotokoll).", "error")
+        return redirect(url_for("club") + "#email")
+    host = f.get("smtp_host", "").strip()
+    port = f.get("smtp_port", "").strip() or "587"
+    sec = f.get("smtp_security", "starttls")
+    sender = f.get("smtp_from", "").strip()
+    if host and (not re.match(r"^[A-Za-z0-9.-]{1,253}$", host) or not port.isdigit() or not 1 <= int(port) <= 65535
+                 or sec not in ("starttls", "ssl", "none") or (sender and not EMAIL_RE.match(sender))):
+        flash("Bitte Server, Port und Absender prüfen.", "error")
+        return redirect(url_for("club") + "#email")
+    conn = db()
+    vals = {"smtp_host": host, "smtp_port": port, "smtp_security": sec, "smtp_user": f.get("smtp_user", "").strip(),
+            "smtp_from": sender}
+    if f.get("smtp_pass") or not host:          # leer lassen = altes Passwort behalten
+        vals["smtp_pass"] = f.get("smtp_pass", "") if host else ""
+    for k, v in vals.items():
+        conn.execute("INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+    conn.commit()
+    flash("E-Mail-Versand gespeichert. Mit „Test-Mail schicken“ prüfen." if host else "E-Mail-Versand ausgeschaltet.", "ok")
+    return redirect(url_for("club") + "#email")
 
 
 @app.route("/wettkampf/<int:mid>/erinnern", methods=["POST"])
@@ -1483,17 +1708,17 @@ def match_remind(mid):
     if q("SELECT 1 FROM push_log WHERE kind='manual' AND ref LIKE ? AND at>=?", (f"{mid}:%", since), one=True):
         flash("Es wurde gerade erst erinnert. Bitte frühestens nach 3 Stunden noch einmal.", "info")
         return redirect(url_for("match", mid=mid))
-    open_ = [r["user_id"] for r in q("""SELECT tm.user_id FROM team_members tm JOIN users u ON u.id=tm.user_id AND u.active=1
-             WHERE tm.team_id=? AND NOT EXISTS (SELECT 1 FROM availability a WHERE a.match_id=? AND a.user_id=tm.user_id)
-             AND EXISTS (SELECT 1 FROM push_subs s WHERE s.user_id=tm.user_id)""", (t["id"], mid))]
+    candidates = [r["user_id"] for r in q("""SELECT tm.user_id FROM team_members tm WHERE tm.team_id=?
+             AND NOT EXISTS (SELECT 1 FROM availability a WHERE a.match_id=? AND a.user_id=tm.user_id)""", (t["id"], mid))]
+    open_ = [u["id"] for u, _, _ in notify_targets(db(), candidates, "remind")]
     stamp = datetime.now().strftime("%Y%m%d%H%M")
     conn = db()
     for uid in open_:
         push_once(conn, "manual", f"{mid}:{stamp}", uid)
     conn.commit()
-    push_async(open_, "Bitte zu- oder absagen",
-               f"{t['name']} {'vs.' if m['home'] else '@'} {m['opponent']} am {push_date(m['date'])}, {m['time']} Uhr",
-               url_for("match", mid=mid), f"m{mid}")
+    notify(open_, "remind", "Bitte zu- oder absagen",
+           f"{t['name']} {'vs.' if m['home'] else '@'} {m['opponent']} am {push_date(m['date'])}, {m['time']} Uhr",
+           url_for("match", mid=mid), f"m{mid}")
     flash(f"Erinnerung an {len(open_)} Schützen geschickt." if open_ else "Niemand mit offener Rückmeldung hat Benachrichtigungen an.",
           "ok" if open_ else "info")
     return redirect(url_for("match", mid=mid))
@@ -1665,6 +1890,68 @@ def stats(uid=None):
                            own=uid == me_["id"])
 
 
+@app.route("/auswertung")
+@login_required
+def season_report():
+    """Saisonauswertung für Admins und Mannschaftsführer: Mannschaften und Schützen, druckbar und als CSV."""
+    if current_user()["role"] not in ("admin", "leader"):
+        abort(403)
+    all_m = [dict(m) for m in q("""SELECT m.*, t.name team, t.discipline FROM matches m JOIN teams t ON t.id=m.team_id
+                                  ORDER BY m.date, m.time""")]
+    seasons = sorted({season_of(None, m["date"]) for m in all_m}, reverse=True)
+    sel = request.args.get("saison") if request.args.get("saison") in seasons else (seasons[0] if seasons else None)
+    ms = [m for m in all_m if season_of(None, m["date"]) == sel]
+    teams_ = {}
+    for m in ms:
+        m["total"] = match_total(m["id"])
+        t = teams_.setdefault(m["team_id"], {"name": m["team"], "discipline": m["discipline"], "n": 0, "played": 0,
+                                             "sieg": 0, "unentschieden": 0, "niederlage": 0, "totals": []})
+        t["n"] += 1
+        if m["total"] is not None:
+            t["played"] += 1; t["totals"].append(m["total"])
+        o = match_outcome(m, m["total"])
+        if o:
+            t[o] += 1
+    for t in teams_.values():
+        t["avg"] = sum(t["totals"]) / len(t["totals"]) if t["totals"] else None
+        t["best"] = max(t["totals"]) if t["totals"] else None
+    ids = [m["id"] for m in ms]
+    shooters = {}
+    for r in (q(f"""SELECT l.user_id, l.rings, l.match_id, u.name FROM lineup l JOIN users u ON u.id=l.user_id
+                    WHERE l.match_id IN ({",".join("?" * len(ids))})""", ids) if ids else []):
+        disc = next(m["discipline"] for m in ms if m["id"] == r["match_id"])
+        short, label = disc_group(disc)
+        x = shooters.setdefault((short or "–", label or (disc or "Sonstige")), {}).setdefault(
+            r["user_id"], {"name": r["name"], "starts": 0, "rings": []})
+        x["starts"] += 1
+        if r["rings"] is not None:
+            x["rings"].append(r["rings"])
+    groups = []
+    for (short, label), people in sorted(shooters.items()):
+        rows = [dict(p, avg=sum(p["rings"]) / len(p["rings"]) if p["rings"] else None,
+                     best=max(p["rings"]) if p["rings"] else None) for p in people.values()]
+        rows.sort(key=lambda p: (p["avg"] is None, -(p["avg"] or 0), p["name"]))
+        groups.append({"short": short, "label": label, "rows": rows})
+    teams_list = sorted(teams_.values(), key=lambda t: t["name"])
+    if request.args.get("format") == "csv":
+        import csv
+        buf = io.StringIO(); w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+        num = lambda v: "" if v is None else fmt_rings(v)
+        w.writerow([f"Saisonauswertung {sel}"]); w.writerow([])
+        w.writerow(["Mannschaft", "Disziplin", "Wettkämpfe", "mit Ergebnis", "Siege", "Unentschieden", "Niederlagen",
+                    "Schnitt", "Bestes"])
+        for t in teams_list:
+            w.writerow([t["name"], t["discipline"] or "", t["n"], t["played"], t["sieg"], t["unentschieden"],
+                        t["niederlage"], num(t["avg"]), num(t["best"])])
+        w.writerow([]); w.writerow(["Disziplin", "Schütze", "Einsätze", "mit Ringen", "Schnitt", "Bestes"])
+        for g in groups:
+            for p in g["rows"]:
+                w.writerow([g["label"], p["name"], p["starts"], len(p["rings"]), num(p["avg"]), num(p["best"])])
+        return csv_response(buf.getvalue().encode("cp1252", errors="replace"), f"Saisonauswertung_{(sel or '').replace('/', '-')}")
+    return render_template("season_report.html", seasons=seasons, sel=sel, teams=teams_list, groups=groups,
+                           n_matches=len(ms))
+
+
 def stats_chart(items, avg, w=600, h=260, pad=44):
     """Liniendiagramm als SVG-Daten (Punkte + Schnittlinie)."""
     vals = [i["rings"] for i in items]
@@ -1773,6 +2060,10 @@ def profile():
     return render_template("profile.html", stats=user_stats(u["id"]), teams=teams, ACCENTS=ACCENTS, THEMES=THEMES,
                            cal_url=cal_url, CAL_SCOPES=CAL_SCOPES, platform=device_platform(),
                            absences=my_absences(u["id"]), push_key=push_key, twofa=has_2fa(u),
+                           NOTIFY_KINDS=NOTIFY_KINDS, NOTIFY_CHANNELS=NOTIFY_CHANNELS, notify_channel=notify_channel,
+                           mail_ready=mail_ready(), leads_team=u["role"] == "admin" or bool(q(
+                               "SELECT 1 FROM teams WHERE leader_id=? UNION SELECT 1 FROM team_editors WHERE user_id=?",
+                               (u["id"], u["id"]), one=True)),
                            push_devices=q("SELECT device, created, last_ok FROM push_subs WHERE user_id=? ORDER BY created", (u["id"],)))
 
 
@@ -3211,8 +3502,19 @@ def admin_dashboard():
     }
     maint = maintenance_status()
     warnings = server_warnings(server, maint)
+    me_ = current_user()
+    setup = [
+        ("Vereinsname eintragen", bool(setting("club_name")), url_for("club")),
+        ("Eigenes Logo hochladen (freiwillig)", os.path.isfile(os.path.join(LOGO_DIR, "icon-512.png")), url_for("club") + "#logo"),
+        ("Zweiten Faktor für dein Konto einrichten", has_2fa(me_), url_for("security")),
+        ("Mitglieder anlegen", bool(q("SELECT 1 FROM users WHERE role<>'admin'", one=True)), url_for("users")),
+        ("Mannschaften mit Mannschaftsführer anlegen", stats["teams"] > 0 and not todo["no_leader"], url_for("teams")),
+        ("E-Mail-Versand einrichten (für Benachrichtigungen)", mail_ready(), url_for("club") + "#email"),
+        ("Erste Sicherung", bool(maint and maint.get("last_backup")), url_for("admin_maintenance")),
+    ]
     return render_template("admin_home.html", online=online, logins=logins, stats=stats, errors=errors, maint=maint,
-                           server=server, todo=todo, warnings=warnings)
+                           server=server, todo=todo, warnings=warnings,
+                           setup=setup if not all(d for _, d, _ in setup) else None)
 
 
 @app.route("/admin/backup")
@@ -3711,7 +4013,8 @@ def match(mid):
             "count": sum(1 for r in rows if r["in_lineup"]) + len(opp_rows)}
     rwk = match_rwk_check(m, t, [r["id"] for r in rows]) if can_manage(t) else {}
     edited = q("SELECT u.name FROM users u WHERE u.id=?", (m["edited_by"],), one=True) if m["edited_at"] else None
-    return render_template("match.html", m=m, t=t, rows=rows, total=total, moves=moves, open_move=open_move, rwk=rwk,
+    avgs = season_avgs(t, m["date"], [r["id"] for r in rows], mid) if can_manage(t) else {}
+    return render_template("match.html", m=m, t=t, rows=rows, total=total, moves=moves, open_move=open_move, rwk=rwk, avgs=avgs,
                            lock_termin=past_lock(m, "termin"), lock_result=past_lock(m, "ergebnis"),
                            edited_name=edited["name"] if edited else "",
                            rwk_lined=[(r["name"], rwk[r["id"]]["problems"]) for r in rows if r["in_lineup"] and rwk.get(r["id"], {}).get("problems")],
@@ -3733,13 +4036,31 @@ def match_availability(mid):
     status = request.form.get("status")
     if not is_participant(m, u["id"]) or status not in AVAIL:
         abort(403)
+    before = q("SELECT status FROM availability WHERE match_id=? AND user_id=?", (mid, u["id"]), one=True)
     ex("""INSERT INTO availability (match_id, user_id, status, auto) VALUES (?,?,?,0)
           ON CONFLICT(match_id, user_id) DO UPDATE SET status=excluded.status, auto=0""", (mid, u["id"], status))
+    if status == "nein" and (not before or before["status"] != "nein") and m["date"] >= date.today().isoformat() \
+            and q("SELECT 1 FROM lineup WHERE match_id=? AND user_id=?", (mid, u["id"]), one=True):
+        notify_absage(m, u)
     flash(f"Gespeichert: {AVAIL[status]}", "ok")
     if status == "ja" and not u["cal_token"]:
         session["ics_offer"] = url_for("match_ics", mid=mid)
     back = request.form.get("back")
     return redirect(safe_next(back, url_for("match", mid=mid)))
+
+
+def notify_absage(m, u):
+    """Ein aufgestellter Schütze sagt ab: Mannschaftsführer und Bearbeiter der Mannschaft benachrichtigen."""
+    t = get_team(m["team_id"])
+    who = {r["user_id"] for r in q("SELECT user_id FROM team_editors WHERE team_id=?", (t["id"],))}
+    if t["leader_id"]:
+        who.add(t["leader_id"])
+    who.discard(u["id"])
+    if who:
+        notify(who, "absage", f"Absage: {u['name']}",
+               f"{u['name']} ist aufgestellt, hat aber abgesagt: {t['name']} {'vs.' if m['home'] else '@'} {m['opponent']} "
+               f"am {push_date(m['date'])}, {m['time']} Uhr. Bitte die Aufstellung prüfen.",
+               url_for("match", mid=m["id"]) + "#aufstellung", f"a{m['id']}")
 
 
 @app.route("/wettkampf/<int:mid>/fahrt", methods=["POST"])
@@ -3794,6 +4115,20 @@ def season_of(t, d):
     y, mo = int(d[:4]), int(d[5:7])
     y = y if mo >= 8 else y - 1
     return f"{y}/{(y + 1) % 100:02d}"
+
+
+def season_avgs(team, day, uids, exclude_mid=None):
+    """Ringschnitt je Schütze in Saison und Disziplingruppe der Mannschaft: {uid: (schnitt, anzahl)}."""
+    if not uids:
+        return {}
+    season, group = season_of(team, day), disc_group(team["discipline"])[0]
+    acc = {}
+    for r in q(f"""SELECT l.user_id, l.rings, m.date, t.discipline FROM lineup l JOIN matches m ON m.id=l.match_id
+                   JOIN teams t ON t.id=m.team_id WHERE l.rings IS NOT NULL AND m.id IS NOT ?
+                   AND l.user_id IN ({",".join("?" * len(uids))})""", (exclude_mid, *uids)):
+        if season_of(None, r["date"]) == season and disc_group(r["discipline"])[0] == group:
+            acc.setdefault(r["user_id"], []).append(r["rings"])
+    return {u: (sum(v) / len(v), len(v)) for u, v in acc.items()}
 
 
 def rwk_starts(team, until, uids, exclude_mid=None, until_time="", until_id=None):
@@ -3887,11 +4222,9 @@ def match_lineup(mid):
     flash("Aufstellung und Ergebnisse gespeichert.", "ok")
     new = chosen - set(keep) - {current_user()["id"]}
     if new and m["date"] >= date.today().isoformat():
-        notify = [r["id"] for r in q(f"SELECT id FROM users WHERE push_lineup=1 AND id IN ({','.join('?' * len(new))})", list(new))]
-        if notify:
-            push_async(notify, "Du bist aufgestellt",
-                       f"{t['name']} {'vs.' if m['home'] else '@'} {m['opponent']} am {push_date(m['date'])}, {m['time']} Uhr",
-                       url_for("match", mid=mid), f"m{mid}")
+        notify(new, "lineup", "Du bist aufgestellt",
+               f"{t['name']} {'vs.' if m['home'] else '@'} {m['opponent']} am {push_date(m['date'])}, {m['time']} Uhr",
+               url_for("match", mid=mid), f"m{mid}")
     bad = {uid: i for uid, i in match_rwk_check(m, t, chosen).items() if i["problems"]}
     if bad:
         names = {r["id"]: r["name"] for r in q(f"SELECT id, name FROM users WHERE id IN ({','.join('?' * len(bad))})", list(bad))}
@@ -4447,7 +4780,9 @@ def club():
                   (SELECT COUNT(*) FROM opp_clubs) opps""", one=True)
     ranges = {k: range_setting(k) for k in RANGE_FIELDS}
     return render_template("club.html", values=values, FIELDS=CLUB_FIELDS, counts=counts, RANGE=RANGE_FIELDS, ranges=ranges,
-                           NAME_ORDERS=NAME_ORDERS, remind_days=setting("remind_days", "5, 2"), custom_logo=bool(logo_version()))
+                           NAME_ORDERS=NAME_ORDERS, remind_days=setting("remind_days", "5, 2"), custom_logo=bool(logo_version()),
+                           mail={k: setting(k) for k in ("smtp_host", "smtp_port", "smtp_security", "smtp_user", "smtp_from")}
+                           | {"has_pass": bool(setting("smtp_pass"))})
 
 
 # ---------------------------------------------------------------- Gegner (Verein -> Mannschaften -> Schützen)

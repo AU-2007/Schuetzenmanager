@@ -84,10 +84,10 @@
     {% macro lrow(r) %}
           <tr>
             <td><input type="checkbox" name="lineup" value="{{ r.id }}" {{ 'checked' if r.in_lineup }} aria-label="{{ r.name }} aufstellen"></td>
-            <td>{{ r.name }}{{ tag(r) }}{% set ri = rwk.get(r.id) %}
+            <td>{{ r.name }}{{ tag(r) }}{% set av = avgs.get(r.id) %}{% if av %} <span class="muted small" title="Saisonschnitt aus {{ av[1] }} Wettkampf/Wettkämpfen">⌀ {{ av[0]|ringe }}</span>{% endif %}{% set ri = rwk.get(r.id) %}
               {% if ri %}<div class="rwk-info small">{% if ri.problems %}{% for p in ri.problems %}<span class="bad-text">⚠ {{ p }}</span>{% endfor %}{% else %}<span class="muted">{{ ri.starts }}/{{ ri.limit }} Einsätze</span>{% endif %}</div>{% endif %}</td>
             <td>{% if r.status %}<span class="pill av-{{ r.status }}">{{ 'Abwesend' if r.auto else AVAIL[r.status] }}</span>{% else %}<span class="muted small">offen</span>{% endif %}</td>
-            <td class="num"><input class="rings" name="rings_{{ r.id }}" inputmode="decimal" value="{{ r.rings|ringe if r.rings is not none }}" placeholder="–"></td>
+            <td class="num"><input class="rings" name="rings_{{ r.id }}" aria-label="Ringe {{ r.name }}" inputmode="decimal" value="{{ r.rings|ringe if r.rings is not none }}" placeholder="–"></td>
           </tr>
     {% endmacro %}
     {% if not rows %}

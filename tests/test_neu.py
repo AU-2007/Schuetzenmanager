@@ -229,7 +229,7 @@ check(jpost(s, "/push/abo", good).get_json()["ok"], "subscribe")
 cb, _ = login("bert", "passwort12")
 jpost(cb, "/push/abo", dict(good, endpoint="https://web.push.apple.com/xyz"))
 r = post(s, "/push/test", follow_redirects=True)
-check("Test an 1 Gerät" in r.get_data(as_text=True) and sent[-1][0] == U["Anna"], "test push")
+check("Push an 1 Gerät" in r.get_data(as_text=True) and sent[-1][0] == U["Anna"], "test push")
 # Erinnerungen: m1 in 10 Tagen -> Tage 10 einstellen
 db.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('remind_days', '10')"); db.commit()
 sent.clear()
@@ -244,14 +244,14 @@ post(cb, "/abwesenheit", {"start": d(10), "end": d(10)})
 sent.clear()
 check(A.run_reminders(datetime.combine(today, datetime.min.time()).replace(hour=12)) == 0, "answered/absent: no reminder")
 db.execute("DELETE FROM absences"); db.execute("DELETE FROM availability"); db.execute("DELETE FROM push_log"); db.commit()
-post(s, "/push/einstellungen", {})   # Anna: alles aus
-check(db.execute("SELECT push_remind FROM users WHERE id=?", (U["Anna"],)).fetchone()[0] == 0, "prefs saved")
+post(s, "/push/einstellungen", {"notify_remind": "aus", "notify_lineup": "aus"})   # Anna: alles aus
+check(db.execute("SELECT notify_remind FROM users WHERE id=?", (U["Anna"],)).fetchone()[0] == "aus", "prefs saved")
 sent.clear(); A.run_reminders(datetime.combine(today, datetime.min.time()).replace(hour=12))
 check([x[0] for x in sent] == [U["Bert"]], "opted out not reminded")
 # Aufstellung -> Nachricht
 hook = []
 A.PUSH_TEST_HOOK = lambda uids, *a: hook.append((uids, a))
-post(s, "/push/einstellungen", {"push_lineup": "1"})
+post(s, "/push/einstellungen", {"notify_remind": "aus", "notify_lineup": "push"})
 post(a, f"/wettkampf/{m1}/aufstellung", {"lineup": [U["Anna"], U["Carl"]]})
 check(hook and set(hook[-1][0]) == {U["Anna"], U["Carl"]} and hook[-1][1][0] == "Du bist aufgestellt", "lineup push")
 hook.clear(); post(a, f"/wettkampf/{m1}/aufstellung", {"lineup": [U["Anna"], U["Carl"]]})

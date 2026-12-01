@@ -31,8 +31,15 @@ ungefragt.
 Wettkampf öffnen. Oben siehst du, wer zugesagt, abgesagt oder noch nicht geantwortet hat. Schützen anhaken und speichern.
 Die Reihenfolge ist die Paarung. Danach stehen oben nur noch die Aufgestellten, die anderen sind darunter eingeklappt.
 
-Mit **🔔 Erinnern** bekommen alle ohne Antwort eine Nachricht aufs Handy (höchstens alle drei Stunden). Wer aufgestellt
-wird, bekommt automatisch eine Nachricht.
+Neben jedem Namen steht der **Saisonschnitt** (⌀) aus den Wettkämpfen dieser Saison in derselben Disziplin. Andere
+Disziplinen und die Vorsaison zählen nicht mit.
+
+Mit **🔔 Erinnern** bekommen alle ohne Antwort eine Nachricht (höchstens alle drei Stunden), per Push oder E-Mail, je
+nachdem, was sie im Profil eingestellt haben. Wer aufgestellt wird, bekommt automatisch Bescheid.
+
+**Absage nach der Aufstellung:** Sagt ein schon aufgestellter Schütze ab, bekommst du (und wer die Mannschaft mit
+bearbeiten darf) eine Nachricht mit Link zum Wettkampf. Das gilt nur für kommende Wettkämpfe. Abschalten oder auf E-Mail
+umstellen kannst du das im Profil unter *Benachrichtigungen*.
 
 Fehlt jemand, kannst du einen Ersatz aus einer anderen Mannschaft oder eine Aushilfe eintragen.
 
@@ -72,3 +79,10 @@ Ist der Wettkampf schon vorbei, fragt die App vor jeder Änderung nach und zeigt
 
 Wettkampf öffnen, *Termin verlegen*, neues Datum eintragen. Die App schreibt den Antragstext für Gegner und
 Rundenwettkampfleiter. Wenn alle zugestimmt haben, auf *Bestätigt* tippen. Der Termin ändert sich und alle sagen neu zu.
+
+## Saisonauswertung
+
+Im Menü oben rechts unter *Saisonauswertung*. Pro Saison siehst du jede Mannschaft mit Siegen, Unentschieden,
+Niederlagen, Schnitt und bestem Ergebnis, darunter alle Schützen je Disziplin, sortiert nach Schnitt. *Drucken oder als
+PDF speichern* ergibt eine saubere Seite für den Aushang oder die Jahreshauptversammlung. *Als CSV* öffnet sich direkt in
+Excel.

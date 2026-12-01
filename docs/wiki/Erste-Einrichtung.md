@@ -1,6 +1,7 @@
 # Erste Einrichtung
 
-Plane dafür 30 bis 60 Minuten ein, je nachdem, wie viele Mitglieder ihr habt.
+Plane dafür 30 bis 60 Minuten ein, je nachdem, wie viele Mitglieder ihr habt. Die Startseite des Admins zeigt dazu eine
+Liste *Einrichtung*, auf der du siehst, was noch fehlt.
 
 ## 1. Admin absichern
 
@@ -19,7 +20,8 @@ Unter *Verein*:
 
 - Name, Vereins-ID, Ort und Verband
 - Stände für LG und KK sowie Minuten pro Durchgang (für den Standplan)
-- Tage für die Push-Erinnerung an offene Rückmeldungen (Standard: 5 und 2 Tage vorher)
+- Tage für die Erinnerung an offene Rückmeldungen (Standard: 5 und 2 Tage vorher)
+- **E-Mail-Versand** (optional): Postfach-Zugangsdaten, damit Mitglieder Benachrichtigungen auch per Mail bekommen können
 - Namensformat (Nachname Vorname oder umgekehrt)
 - **Logo:** Hier lädst du euer Wappen hoch. Es wird nur auf eurem Server gespeichert.
 

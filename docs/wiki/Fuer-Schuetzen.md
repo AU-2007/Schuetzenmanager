@@ -14,14 +14,25 @@ noch Absage.
 Unten auf der Übersicht siehst du, in welchen Mannschaften du **Stammschütze** oder **Ersatzschütze** bist, wann der
 nächste Wettkampf ist und ob du schon aufgestellt bist.
 
-## Erinnerungen aufs Handy
+## Benachrichtigungen: Push oder E-Mail
 
-*Profil → Benachrichtigungen aufs Handy → Auf diesem Gerät einschalten* und erlauben. Mit *Test-Nachricht schicken*
-prüfst du, ob es klappt. Danach erinnert dich die App vor Wettkämpfen, bei denen du noch nicht geantwortet hast, und sagt
-Bescheid, wenn du aufgestellt wirst.
+Unter *Profil → Benachrichtigungen* stellst du selbst ein, was du bekommst und wie:
 
-Auf dem **iPhone** geht das nur, wenn die App auf dem Home-Bildschirm liegt: in Safari *Teilen → Zum Home-Bildschirm*,
-dann von dort öffnen.
+| Art | Wann |
+|---|---|
+| Erinnerung | Ein paar Tage vor einem Wettkampf, wenn du noch nicht geantwortet hast |
+| Aufstellung | Sobald du aufgestellt wirst |
+| Absage (nur Mannschaftsführer) | Wenn ein schon aufgestellter Schütze absagt |
+
+Für jede Art wählst du *Push aufs Handy*, *E-Mail*, *Push und E-Mail* oder *Aus*.
+
+- **Push:** *Auf diesem Gerät einschalten* und erlauben. Das gilt pro Gerät, du kannst also Handy und PC einschalten.
+  Auf dem **iPhone** geht Push nur, wenn die App auf dem Home-Bildschirm liegt (Safari *Teilen → Zum Home-Bildschirm*,
+  dann von dort öffnen).
+- **E-Mail:** Adresse eintragen, dann den Link in der Bestätigungsmail anklicken. Vorher kommen keine Mails. Steht dort
+  „noch nicht eingerichtet“, hat der Admin den Mailversand noch nicht eingestellt.
+
+*Test schicken* zeigt sofort, ob alles ankommt.
 
 ## Termine im Handy-Kalender
 

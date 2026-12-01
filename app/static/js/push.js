@@ -28,7 +28,7 @@
           return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(box.dataset.key) }).then(function (s) {
             return post('/push/abo', s.toJSON()).then(function (r) {
               show(r.ok ? 'Auf diesem Gerät eingeschaltet.' : (r.msg || 'Hat nicht geklappt.'), r.ok); on.disabled = false;
-              if (r.ok) document.getElementById('push-test').hidden = false;
+              if (r.ok) setTimeout(function () { location.reload(); }, 800);   // Geräteanzahl aktualisieren
             });
           });
         }).catch(function (e) { show('Hat nicht geklappt: ' + e.message, false); on.disabled = false; });

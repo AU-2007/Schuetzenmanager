@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Saisonauswertung{% endblock %}
+{% block content %}
+<div class="head-row">
+  <h1>Saisonauswertung{% if sel %} {{ sel }}{% endif %}</h1>
+  {% if seasons %}
+  <form method="get" class="inline-form no-print">
+    <select name="saison" onchange="this.form.submit()" aria-label="Saison">
+      {% for s in seasons %}<option value="{{ s }}" {{ 'selected' if s == sel }}>Saison {{ s }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn small-btn">Zeigen</button></noscript>
+  </form>
+  {% endif %}
+</div>
+{% if not seasons %}
+<div class="card"><p class="muted" style="margin:0">Noch keine Wettkämpfe eingetragen.</p></div>
+{% else %}
+<p class="no-print">
+  <button type="button" class="btn ghost" onclick="window.print()">Drucken oder als PDF speichern</button>
+  <a class="btn ghost" href="{{ url_for('season_report', saison=sel, format='csv') }}">Als CSV (Excel)</a>
+</p>
+<p class="muted small">{{ n_matches }} Wettkämpfe in der Saison (1. August bis 31. Juli). Schnitt = Durchschnitt der Wettkämpfe mit eingetragenen Ringen.</p>
+
+<h2>Mannschaften</h2>
+<div class="card flush"><table>
+  <thead><tr><th scope="col">Mannschaft</th><th scope="col" class="num">Wettk.</th><th scope="col" class="num">S / U / N</th><th scope="col" class="num">Schnitt</th><th scope="col" class="num">Bestes</th></tr></thead>
+  <tbody>
+  {% for t in teams %}
+    <tr><td>{{ t.name }}{% if t.discipline %} <span class="muted small">{{ t.discipline }}</span>{% endif %}</td>
+      <td class="num">{{ t.played }}/{{ t.n }}</td>
+      <td class="num">{{ t.sieg }} / {{ t.unentschieden }} / {{ t.niederlage }}</td>
+      <td class="num strong">{{ t.avg|ringe }}</td><td class="num">{{ t.best|ringe }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<h2>Schützen</h2>
+{% for g in groups %}
+<section class="report-group">
+  <h3 class="cat-head"><span class="cat-badge">{{ g.short }}</span> {{ g.label }}</h3>
+  <div class="card flush"><table>
+    <thead><tr><th scope="col">#</th><th scope="col">Name</th><th scope="col" class="num">Einsätze</th><th scope="col" class="num">Schnitt</th><th scope="col" class="num">Bestes</th></tr></thead>
+    <tbody>
+    {% for p in g.rows %}
+      <tr><td class="muted">{{ loop.index }}</td><td>{{ p.name }}</td><td class="num">{{ p.starts }}</td>
+        <td class="num strong">{{ p.avg|ringe }}</td><td class="num">{{ p.best|ringe }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% else %}
+<p class="muted">Noch niemand aufgestellt.</p>
+{% endfor %}
+{% endif %}
+{% endblock %}

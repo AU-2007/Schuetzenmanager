@@ -53,6 +53,7 @@
         <div class="menu-group">
           <div class="menu-sep">Mannschaft</div>
           {{ mi(url_for('opponents'), 'target', 'Gegner', ep == 'opponents') }}
+          {{ mi(url_for('season_report'), 'chart', 'Saisonauswertung', ep == 'season_report') }}
         </div>
         {% endif %}
         {% if me.role == 'admin' %}

@@ -15,10 +15,45 @@
   <div class="row2">
     {% for k, (label, _d) in RANGE.items() %}<label>{{ label }}<input type="number" min="1" name="{{ k }}" value="{{ ranges[k] }}" inputmode="numeric"></label>{% endfor %}
   </div>
-  <label>Push-Erinnerung an offene Rückmeldungen <span class="muted small">(Tage vor dem Wettkampf, mit Komma; leer = aus)</span>
+  <label>Erinnerung an offene Rückmeldungen <span class="muted small">(Tage vor dem Wettkampf, mit Komma; leer = aus)</span>
     <input name="remind_days" value="{{ remind_days }}" placeholder="5, 2" maxlength="20"></label>
   <button class="btn primary">Speichern</button>
 </form>
+
+<section id="email">
+  <h2>E-Mail-Versand</h2>
+  <form method="post" action="{{ url_for('club_mail') }}" class="card stack narrow" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="small muted" style="margin:0">Damit Mitglieder Benachrichtigungen auch per E-Mail bekommen können. Geht mit jedem normalen Postfach,
+      z. B. einer Vereinsadresse bei eurem Mail-Anbieter (Daten stehen dort unter „SMTP“ oder „Postausgangsserver“). Leer lassen = aus.</p>
+    <div class="row2">
+      <label>Server (SMTP)<input name="smtp_host" value="{{ mail.smtp_host }}" placeholder="smtp.beispiel.de" autocapitalize="none"></label>
+      <label>Port<input name="smtp_port" value="{{ mail.smtp_port or '587' }}" inputmode="numeric"></label>
+    </div>
+    <label>Verschlüsselung
+      <select name="smtp_security">
+        {% for k, l in (('starttls', 'STARTTLS (meist Port 587)'), ('ssl', 'SSL/TLS (meist Port 465)'), ('none', 'Keine (nur im eigenen Netz)')) %}
+        <option value="{{ k }}" {{ 'selected' if (mail.smtp_security or 'starttls') == k }}>{{ l }}</option>{% endfor %}
+      </select></label>
+    <div class="row2">
+      <label>Benutzername<input name="smtp_user" value="{{ mail.smtp_user }}" autocapitalize="none" autocomplete="off"></label>
+      <label>Passwort <span class="muted small">{{ '(gespeichert, leer = behalten)' if mail.has_pass }}</span>
+        <input type="password" name="smtp_pass" autocomplete="new-password"></label>
+    </div>
+    <label>Absender-Adresse<input name="smtp_from" value="{{ mail.smtp_from }}" placeholder="mannschaft@meinverein.de" autocapitalize="none"></label>
+    <div class="inline wrap">
+      <button class="btn primary">Speichern</button>
+    </div>
+  </form>
+  {% if mail.smtp_host %}
+  <form method="post" action="{{ url_for('club_mail') }}" class="card inline-form narrow" style="margin-top:8px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="test">
+    <label class="sr-only" for="mail-test">Test-Adresse</label>
+    <input id="mail-test" type="email" name="to" value="{{ me.email }}" placeholder="Adresse für die Test-Mail">
+    <button class="btn small-btn">Test-Mail schicken</button>
+  </form>
+  {% endif %}
+</section>
 
 <section id="logo">
   <h2>Logo</h2>

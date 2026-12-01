@@ -5,6 +5,10 @@ Wartung. Der Admin ist kein Schütze. Seine Übersicht zeigt statt Terminen den 
 
 ## Admin-Übersicht
 
+Solange noch nicht alles eingerichtet ist, steht ganz oben die Liste **Einrichtung**: Vereinsname, Logo, zweiter Faktor,
+Mitglieder, Mannschaften mit Mannschaftsführer, Mailversand und erste Sicherung. Jeder Punkt führt zur passenden Seite.
+Wenn alles erledigt ist, verschwindet sie.
+
 - Wer gerade online ist und die letzten Anmeldungen mit Zeit, Gerät und IP, auch Fehlversuche
 - das Fehlerprotokoll mit Details zu jedem Serverfehler
 - offene Aufgaben: Verlegungsanträge, Wettkämpfe ohne Ergebnis, Mannschaften ohne Mannschaftsführer, Mitglieder, die sich
@@ -44,6 +48,17 @@ automatisch. Neue Vereine aus dem Import landen unter „Bitte zuordnen“. Dopp
 *Mannschaften → Neue Saison*. Saison prüfen (z. B. 2027/28) und Mannschaften auswählen. Sie werden mit Stamm- und
 Ersatzschützen, Mannschaftsführer und Bearbeitern übernommen. Die alten Mannschaften kommen mit allen Ergebnissen ins
 Archiv. Danach bei jeder Mannschaft Liga und RWK-Link prüfen und den neuen Plan importieren.
+
+## E-Mail-Versand
+
+*Verein → E-Mail-Versand*: Server, Port, Verschlüsselung (meist STARTTLS auf Port 587), Benutzer, Passwort und Absender
+eines Postfachs eintragen, speichern, dann *Test-Mail schicken*. Danach können alle im Profil E-Mail als Weg für
+Benachrichtigungen wählen.
+
+- Nehmt ein eigenes Vereinspostfach. Bei Gmail, GMX, Web.de und Co. braucht es meist ein App-Passwort.
+- Das Passwort wird nie angezeigt. Leer lassen beim Speichern behält das alte.
+- Es liegt in der Datenbank, also auch in Sicherungen und im Datenbank-Download. Behandelt die Sicherungen entsprechend.
+- Feld *Server* leer speichern schaltet den Versand ab und löscht das Passwort.
 
 ## Logo
 

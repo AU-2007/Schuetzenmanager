@@ -72,24 +72,55 @@
 
 {# ---------- Benachrichtigungen ---------- #}
 <section id="push">
-  <h2>Benachrichtigungen aufs Handy</h2>
+  <h2>Benachrichtigungen</h2>
+  <div class="card stack">
+    <p class="small" style="margin:0">Die App kann dich erinnern, wenn du bei einem Wettkampf noch nicht geantwortet hast, und dir sagen, wenn du aufgestellt wirst. Du entscheidest für jede Nachricht, ob sie aufs Handy (Push), per E-Mail oder gar nicht kommt.</p>
+    <form method="post" action="{{ url_for('push_prefs') }}" class="stack notify-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for kind, (label, _legacy) in NOTIFY_KINDS.items() if kind != 'absage' or leads_team %}
+      {% set cur = notify_channel(me, kind) %}
+      <label>{{ label }}
+        <select name="notify_{{ kind }}">
+          {% for k, l in NOTIFY_CHANNELS.items() %}<option value="{{ k }}" {{ 'selected' if cur == k }}>{{ l }}</option>{% endfor %}
+        </select></label>
+      {% endfor %}
+      <button class="btn small-btn">Speichern</button>
+    </form>
+  </div>
+
+  <h3 class="sub-head">Push aufs Handy</h3>
   <div class="card stack" id="push-box" data-key="{{ push_key }}">
-    <p class="small" style="margin:0">Die App erinnert dich, wenn du bei einem Wettkampf noch nicht zu- oder abgesagt hast, und sagt Bescheid, wenn du aufgestellt wirst. Kostenlos, ohne Telefonnummer oder E-Mail.</p>
+    <p class="small" style="margin:0">Kostenlos, ohne Telefonnummer. Auf jedem Gerät, auf dem du Nachrichten willst, einmal einschalten.</p>
     <p class="strong small" id="push-state" style="margin:0">Wird geprüft …</p>
     <div class="inline-form">
       <button type="button" class="btn primary" id="push-on">Auf diesem Gerät einschalten</button>
       <button type="button" class="btn" id="push-off" hidden>Auf diesem Gerät ausschalten</button>
     </div>
-    <form method="post" action="{{ url_for('push_test') }}" id="push-test" {{ 'hidden' if not push_devices }}><input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn small-btn">Test-Nachricht schicken</button>
-      <span class="muted small">{{ push_devices|length }} Gerät{{ 'e' if push_devices|length != 1 }} angemeldet</span></form>
-    <form method="post" action="{{ url_for('push_prefs') }}" class="stack" style="border-top:1px solid var(--line);padding-top:10px">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label class="check"><input type="checkbox" name="push_remind" value="1" {{ 'checked' if me.push_remind }}> Erinnerung, wenn ich noch nicht geantwortet habe</label>
-      <label class="check"><input type="checkbox" name="push_lineup" value="1" {{ 'checked' if me.push_lineup }}> Nachricht, wenn ich aufgestellt werde</label>
-      <button class="btn small-btn">Speichern</button>
-    </form>
+    <p class="muted small" style="margin:0">{{ push_devices|length }} Gerät{{ 'e' if push_devices|length != 1 }} angemeldet</p>
   </div>
+
+  <h3 class="sub-head" id="email">E-Mail</h3>
+  <div class="card stack">
+    {% if not mail_ready %}
+    <p class="small muted" style="margin:0">Der Verein hat den E-Mail-Versand noch nicht eingerichtet. Bis dahin gehen Benachrichtigungen nur per Push.</p>
+    {% else %}
+    {% if me.email %}
+    <p class="small" style="margin:0">{{ me.email }} ·
+      {% if me.email_ok %}<span class="pill av-ja">bestätigt</span>{% else %}<span class="pill av-vielleicht">noch nicht bestätigt</span> – bitte auf den Link in der Mail klicken.{% endif %}</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('email_set') }}" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="sr-only" for="email-input">E-Mail-Adresse</label>
+      <input id="email-input" type="email" name="email" value="{{ me.email }}" placeholder="name@beispiel.de" autocomplete="email">
+      <button class="btn small-btn">{{ 'Neu bestätigen' if me.email and not me.email_ok else 'Speichern' }}</button>
+    </form>
+    <p class="muted small" style="margin:0">Du bekommst einen Bestätigungslink. Erst danach schickt die App dir E-Mails. Feld leeren und speichern entfernt die Adresse.</p>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{{ url_for('push_test') }}" style="margin-top:10px"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn small-btn">Test-Nachricht schicken</button>
+    <span class="muted small">auf allen eingerichteten Wegen</span></form>
 </section>
 <script src="{{ url_for('static', filename='js/push.js') }}"></script>
 

@@ -64,19 +64,21 @@
       <ol>
         <li>Oben rechts auf deinen Namen → <a href="{{ url_for('security') }}">Sicherheit &amp; Anmeldung</a>.</li>
         <li>Bei <b>Passkey</b> einen Namen eintippen (z. B. „Mein Handy“) → <b>Passkey einrichten</b> → mit Fingerabdruck, Gesicht oder Handy-PIN bestätigen.</li>
-        <li>Ab jetzt auf der Anmeldeseite einfach <b>🔑 Mit Passkey anmelden</b> tippen – ohne Passwort.</li>
+        <li>Ab jetzt auf der Anmeldeseite einfach <b>🔑 Mit Passkey anmelden</b> tippen, ganz ohne Passwort.</li>
         <li>Die angezeigten <b>Wiederherstellungscodes</b> aufschreiben. Damit kommst du rein, wenn das Handy weg ist.</li>
       </ol>
-      <p class="tip">Kein Passkey möglich? Stattdessen eine kostenlose Authenticator-App (z. B. Google Authenticator) einrichten – dann fragt die Anmeldung nach einem 6-stelligen Code. Für Admins ist eins von beiden Pflicht, für alle anderen freiwillig.</p>
+      <p class="tip">Kein Passkey möglich? Stattdessen eine kostenlose Authenticator-App (z. B. Google Authenticator) einrichten. Dann fragt die Anmeldung nach einem 6-stelligen Code. Für Admins ist eins von beiden Pflicht, für alle anderen freiwillig.</p>
     </details>
     <details class="card help" id="hilfe-push">
-      <summary>Erinnerungen aufs Handy bekommen</summary>
+      <summary>Benachrichtigungen: aufs Handy oder per E-Mail</summary>
+      <p>Was du bekommst und auf welchem Weg, stellst du selbst ein: <a href="{{ url_for('profile') }}#push">Profil → Benachrichtigungen</a>.</p>
       <ol>
-        <li><a href="{{ url_for('profile') }}#push">Profil → Benachrichtigungen aufs Handy</a> → <b>Auf diesem Gerät einschalten</b> → Erlauben.</li>
-        <li><b>Test-Nachricht schicken</b> – kommt sie an, ist alles eingerichtet.</li>
-        <li>Die App erinnert dich vor Wettkämpfen, bei denen du noch nicht geantwortet hast, und meldet, wenn du aufgestellt wirst.</li>
+        <li>Für jede Art (Erinnerung, wenn du aufgestellt wirst) wählst du <b>Push</b>, <b>E-Mail</b>, <b>beides</b> oder <b>aus</b>.</li>
+        <li><b>Push aufs Handy:</b> <b>Auf diesem Gerät einschalten</b> und erlauben. Das geht pro Gerät, also auch auf Handy und PC.</li>
+        <li><b>E-Mail:</b> Adresse eintragen und den Link in der Mail anklicken. Erst danach kommen Mails.</li>
+        <li>Mit <b>Test schicken</b> siehst du sofort, ob alles ankommt.</li>
       </ol>
-      <p class="tip">iPhone: Erst die App zum Home-Bildschirm hinzufügen (Safari → Teilen → „Zum Home-Bildschirm“) und von dort öffnen. Erst dann kann Safari Benachrichtigungen schicken.</p>
+      <p class="tip">iPhone: Push geht erst, wenn die App auf dem Home-Bildschirm liegt (Safari → Teilen → „Zum Home-Bildschirm“) und von dort geöffnet wird. Wer das nicht mag, nimmt E-Mail. Steht bei E-Mail „noch nicht eingerichtet“, hat der Admin den Mailversand noch nicht eingestellt.</p>
     </details>
     <details class="card help" id="hilfe-abwesenheit">
       <summary>Urlaub oder krank: Abwesenheit eintragen</summary>
@@ -154,7 +156,7 @@
     {% endif %}
     <details class="card help">
       <summary>Schützen an offene Rückmeldungen erinnern</summary>
-      <p>Auf der Wettkampfseite bei <b>Aufstellung</b> → <b>🔔 Erinnern</b>. Alle ohne Antwort, die Benachrichtigungen eingeschaltet haben, bekommen eine Nachricht aufs Handy. Automatisch erinnert die App außerdem einige Tage vorher (einstellbar unter Verein).</p>
+      <p>Auf der Wettkampfseite bei <b>Aufstellung</b> → <b>🔔 Erinnern</b>. Alle ohne Antwort bekommen eine Nachricht, je nachdem was sie eingestellt haben, per Push oder E-Mail. Einige Tage vorher erinnert die App auch von selbst (einstellbar unter Verein).</p>
     </details>
     <details class="card help">
       <summary>Schützen in die Mannschaft holen, Stamm und Ersatz</summary>
@@ -186,7 +188,9 @@
         <li>Wettkampf öffnen. Du siehst, wer zu-, ab- oder noch nicht geantwortet hat.</li>
         <li>Schützen anhaken → <b>Aufstellen</b>. Die Reihenfolge ist die Paarung.</li>
         <li>Fehlt jemand: <b>Ersatz aus anderer Mannschaft</b> oder eine <b>Aushilfe</b> eintragen.</li>
+        <li>Neben jedem Namen steht der <b>Saisonschnitt</b> (⌀) in dieser Disziplin. Das hilft beim Aufstellen.</li>
       </ol>
+      <p class="tip">Sagt jemand ab, der schon aufgestellt ist, bekommst du eine Nachricht. Einstellen kannst du das im Profil unter Benachrichtigungen („Wenn ein aufgestellter Schütze absagt“).</p>
     </details>
     <details class="card help">
       <summary>Auswechseln nach RWK-Ordnung (Einsätze, Bindung)</summary>
@@ -218,6 +222,14 @@
       </ol>
     </details>
     <details class="card help">
+      <summary>Saisonauswertung drucken oder als Excel</summary>
+      <ol>
+        <li>Oben rechts → <a href="{{ url_for('season_report') }}">Saisonauswertung</a>, Saison wählen.</li>
+        <li>Du siehst jede Mannschaft mit Siegen, Unentschieden, Niederlagen und Schnitt, darunter alle Schützen je Disziplin, sortiert nach Schnitt.</li>
+        <li><b>Drucken oder als PDF speichern</b> für den Aushang oder die Jahreshauptversammlung, <b>Als CSV</b> für Excel.</li>
+      </ol>
+    </details>
+    <details class="card help">
       <summary>Gegner verwalten</summary>
       <ol>
         <li>Oben rechts → <a href="{{ url_for('opponents') }}">Gegner</a>: Vereine, deren Mannschaften und Schützen.</li>
@@ -236,6 +248,19 @@
 <section id="admin">
   <h2>Verwaltung <span class="pill av-nein">nur Admin</span></h2>
   <div class="help-list">
+    <details class="card help">
+      <summary>Erste Schritte nach der Installation</summary>
+      <p>Auf der Startseite steht eine Liste <b>Einrichtung</b> mit allem, was noch fehlt: Vereinsname, Logo, zweiter Faktor für dich, Mitglieder, Mannschaften mit Mannschaftsführer, Mailversand und die erste Sicherung. Jeder Punkt führt direkt zur richtigen Seite. Ist alles erledigt, verschwindet die Liste.</p>
+    </details>
+    <details class="card help" id="hilfe-mail">
+      <summary>E-Mail-Versand einrichten</summary>
+      <ol>
+        <li><a href="{{ url_for('club') }}#email">Verein → E-Mail-Versand</a>.</li>
+        <li>Die Zugangsdaten eines Postfachs eintragen (Server, Port, Benutzer, Passwort, Absender). Die stehen beim Mail-Anbieter meist unter „SMTP“ oder „E-Mail-Programm einrichten“. Typisch: Port 587 mit STARTTLS.</li>
+        <li><b>Speichern</b>, dann <b>Test-Mail schicken</b>.</li>
+      </ol>
+      <p class="tip">Am besten ein eigenes Vereinspostfach nehmen, nicht das private. Das Passwort liegt in der Datenbank und damit auch in den Sicherungen. Bei Gmail oder GMX braucht es meist ein eigenes App-Passwort. Feld „Server“ leer speichern schaltet den Versand ab und löscht das Passwort.</p>
+    </details>
     <details class="card help">
       <summary>Handy verloren: Zwei-Faktor-Anmeldung zurücksetzen</summary>
       <ol>
@@ -285,9 +310,9 @@
     <details class="card help" id="hilfe-proxy">
       <summary>Caddy (Proxy) einrichten: Domains, Zertifikat, Regeln</summary>
       <ol>
-        <li><a href="{{ url_for('admin_maintenance') }}#proxy">Wartung → Caddy (Proxy)</a>. Ohne Haken bei <b>Caddy benutzen</b> geht der Tunnel direkt auf die App – für die meisten Vereine reicht das.</li>
+        <li><a href="{{ url_for('admin_maintenance') }}#proxy">Wartung → Caddy (Proxy)</a>. Ohne Haken bei <b>Caddy benutzen</b> geht der Tunnel direkt auf die App. Für die meisten Vereine reicht das.</li>
         <li><b>Über den Cloudflare Tunnel</b>: Cloudflare macht HTTPS, Caddy setzt nur die Regeln um. Danach im Cloudflare-Dashboard das Tunnel-Ziel auf <code>http://localhost:8080</code> stellen.</li>
-        <li><b>Direkt aus dem Internet</b> (Server ohne Tunnel): Domains eintragen und das Zertifikat wählen – <b>automatisch</b> (Let's Encrypt, kostenlos), <b>eigenes</b> (z. B. Cloudflare-Origin-Zertifikat einfügen) oder <b>selbst signiert</b> zum Testen. Danach kommt man nur noch über <code>https://</code> und diese Domains auf die App – Aufrufe per IP-Adresse oder über Port 8000 werden abgelehnt, auch wenn die Ports in der Firewall offen sind.</li>
+        <li><b>Direkt aus dem Internet</b> (Server ohne Tunnel): Domains eintragen und das Zertifikat wählen: <b>automatisch</b> (Let's Encrypt, kostenlos), <b>eigenes</b> (z. B. Cloudflare-Origin-Zertifikat einfügen) oder <b>selbst signiert</b> zum Testen. Danach kommt man nur noch über <code>https://</code> und diese Domains auf die App. Aufrufe per IP-Adresse oder über Port 8000 werden abgelehnt, auch wenn die Ports in der Firewall offen sind.</li>
         <li><b>Übernehmen</b>. Oben in dem Bereich steht danach, bis wann das Zertifikat gilt.</li>
         <li><b>Caddy ausschalten</b> behält alle Einstellungen, <b>Standardwerte</b> setzt alles zurück und schaltet Caddy aus.</li>
       </ol>

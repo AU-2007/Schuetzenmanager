@@ -28,8 +28,8 @@ Sie kostet nichts, und die Daten bleiben bei euch.
 - Rückmeldungen: Zusage, Vielleicht oder Absage. Wer im Urlaub ist, trägt das einmal ein und ist für den Zeitraum abgemeldet
 - Aufstellung und Ergebnisse: Stamm- und Ersatzschützen, Ringe, Gegnerschützen, Standplan, Dateien für DISAG
 - RWK-Ordnung: Die App zählt die Einsätze und warnt, wenn jemand an eine höhere Mannschaft gebunden ist
-- Statistik: Schnitt, Bestwert und Verlauf je Schütze, Disziplin und Saison
-- Benachrichtigungen: Push aufs Handy, Kalender-Abo für Google, Samsung, Apple und Outlook
+- Statistik: Schnitt, Bestwert und Verlauf je Schütze, dazu eine Saisonauswertung zum Drucken oder für Excel
+- Benachrichtigungen: Jeder wählt selbst Push aufs Handy oder E-Mail. Dazu ein Kalender-Abo für Google, Samsung, Apple und Outlook
 - Sicherheit: Rollen, Passkeys oder Authenticator-App, Schutz gegen die üblichen Angriffe
 - Wartung: Updates, Sicherungen und Zurückrollen per Knopf in der App
 
