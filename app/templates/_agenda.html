@@ -12,7 +12,7 @@
         <div class="strong">{{ it.team_name }} {{ 'vs.' if it.home else '@' }} {{ it.opponent }}</div>
         <div class="ag-meta">
           {% if past %}
-            {% if it.total is not none %}<span class="small strong">{{ it.total|ringe }} : {{ it.opponent_score|ringe }}</span>{% if it.outcome %}<span class="dot {{ it.outcome }}"></span>{% endif %}{% else %}<span class="muted small">kein Ergebnis</span>{% endif %}
+            {% if it.total is not none %}<span class="small strong">{{ spielstand(it.home, it.total, it.opponent_score) }}</span>{% if it.outcome %}<span class="dot {{ it.outcome }}"></span>{% endif %}{% else %}<span class="muted small">kein Ergebnis</span>{% endif %}
           {% else %}
             {% if it.location %}<span class="muted small">{{ it.location }}</span>{% endif %}
             {% if it.move_date %}<span class="pill av-vielleicht">Verlegung beantragt → {{ it.move_date[8:10] }}.{{ it.move_date[5:7] }}.</span>{% endif %}

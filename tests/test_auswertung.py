@@ -75,6 +75,15 @@ check("Alles beantwortet" in b and "Du hast zugesagt" in b and 'class="ag-item m
 b = lisa.get("/").get_data(as_text=True)
 check("1 aufgestellt" in b and "1 zugesagt" in b, "leader sees status of next match")
 
+# Ergebnis: Heimmannschaft zuerst
+away = match(lg, d(same[0]), "SV Gast", 760, [("anna", 380), ("bert", 370)])
+db.execute("UPDATE matches SET home=0 WHERE id=?", (away,)); db.commit()
+b = lisa.get(f"/mannschaft/{lg}").get_data(as_text=True)
+check("750 : 700" in b and "760 : 750" in b, "team list: home team first")
+b = lisa.get(f"/wettkampf/{away}").get_data(as_text=True)
+check(b.index(">760<") < b.index(">750<") and "Gesamt: 760 : 750" in b, "away match: opponent first")
+check(A.spielstand(1, 750, None) == "750 : –" and A.spielstand(0, 750.5, 700) == "700 : 750,5", "helper")
+
 # Checkliste
 b = adm.get("/").get_data(as_text=True)
 check('id="einrichtung"' in b and "E-Mail-Versand einrichten" in b and "Erledigt" in b, "checklist shown")

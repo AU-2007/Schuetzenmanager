@@ -9,9 +9,11 @@
 
 {% set s_score %}{% if total is not none %}
 <div class="score card {{ outcome or '' }}">
-  <div><span class="muted small">{{ t.name }}</span><b>{{ total|ringe }}</b></div>
+  {% set wir %}<div><span class="muted small">{{ t.name }}</span><b>{{ total|ringe }}</b></div>{% endset %}
+  {% set gegner %}<div><span class="muted small">{{ m.opponent }}</span><b>{{ m.opponent_score|ringe }}</b></div>{% endset %}
+  {{ wir if m.home else gegner }}
   <div class="vs">:</div>
-  <div><span class="muted small">{{ m.opponent }}</span><b>{{ m.opponent_score|ringe }}</b></div>
+  {{ gegner if m.home else wir }}
   {% if outcome %}<div class="result-label">{{ {'sieg':'Sieg','niederlage':'Niederlage','unentschieden':'Unentschieden'}[outcome] }}</div>{% endif %}
 </div>
 {% endif %}
@@ -242,7 +244,7 @@
 {% for r in lined %}{{ r.name }}: {{ r.rings|ringe }}
 {% endfor %}{% if opp_has_rings %}{{ m.opponent }}:
 {% for o in opp_rows if o.rings is not none %}{{ o.name }}: {{ o.rings|ringe }}
-{% endfor %}{% endif %}Gesamt: {{ total|ringe }}{% if m.opponent_score is not none %} : {{ m.opponent_score|ringe }}{% endif %}{% endset %}
+{% endfor %}{% endif %}Gesamt: {% if m.opponent_score is not none %}{{ spielstand(m.home, total, m.opponent_score) }}{% else %}{{ total|ringe }}{% endif %}{% endset %}
 <section>
   <div class="card rwk-report stack">
     <div class="head-row"><b><span class="rwk-logo" aria-hidden="true">RWK</span> Ergebnis melden</b>

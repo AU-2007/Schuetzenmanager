@@ -127,6 +127,13 @@ def load_secret_key():
 app = Flask(__name__)
 app.jinja_env.filters["nach_disziplin"] = lambda items: group_by_discipline(items)
 app.jinja_env.filters["disz_kurz"] = lambda d: disc_group(d)[0]
+
+
+@app.template_global()
+def spielstand(home, ours, theirs):
+    """Ergebnis wie im Schießsport üblich: Heimmannschaft zuerst."""
+    a, b = fmt_rings(ours), ("–" if theirs is None else fmt_rings(theirs))
+    return f"{a} : {b}" if home else f"{b} : {a}"
 app.jinja_env.filters["kategorie"] = lambda d: disc_group(d)[0] or "–"
 STARTED_AT = datetime.now()
 LOG_KEEP_DAYS = 90          # Login- und Fehlerprotokoll so lange aufheben

@@ -35,7 +35,7 @@
           <td class="nowrap">{{ m.date[8:10] }}.{{ m.date[5:7] }}.{{ m.date[2:4] }}</td>
           <td><a href="{{ url_for('match', mid=m.id) }}">{{ 'vs.' if m.home else '@' }} {{ m.opponent }}</a>{% if m.edited_at %} <span class="muted small" title="nachträglich bearbeitet">✎</span>{% endif %}</td>
           <td class="num nowrap">
-            {% if m.total is not none %}{{ m.total|ringe }} : {{ m.opponent_score|ringe }}{% elif m.date >= today %}<span class="muted small">{{ m.time or '' }}</span>{% else %}<span class="muted">–</span>{% endif %}
+            {% if m.total is not none %}{{ spielstand(m.home, m.total, m.opponent_score) }}{% elif m.date >= today %}<span class="muted small">{{ m.time or '' }}</span>{% else %}<span class="muted">–</span>{% endif %}
             {% if m.outcome %}<span class="dot {{ m.outcome }}" title="{{ m.outcome|capitalize }}"></span>{% endif %}
           </td>
         </tr>
