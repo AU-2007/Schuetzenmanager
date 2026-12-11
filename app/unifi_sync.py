@@ -55,8 +55,16 @@ class Client:
             with urllib.request.urlopen(req, timeout=TIMEOUT, context=self.ctx) as r:
                 data = r.read(20 * 1024 * 1024)
         except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                raise SyncError("UniFi lehnt den API-Schlüssel ab (keine Berechtigung).")
+            cloud = "api.ui.com" in self.base
+            if e.code == 401:
+                raise SyncError("UniFi lehnt den API-Schlüssel ab (Fehler 401: Schlüssel unbekannt). "
+                                + ("Über api.ui.com braucht es einen Schlüssel aus unifi.ui.com → API, nicht aus "
+                                   "Network → Integrations der Konsole." if cloud else "Schlüssel aus Network → Integrations der Konsole nehmen."))
+            if e.code == 403:
+                raise SyncError("UniFi lehnt den API-Schlüssel ab (Fehler 403: keine Berechtigung). "
+                                + ("Der Schlüssel gilt nur für Konsolen, die dem Konto gehören, mit dem er erstellt wurde. "
+                                   "Schlüssel mit dem Besitzer-Konto der Konsole erstellen oder die Konsole im eigenen Netz "
+                                   "direkt ansprechen." if cloud else "Das Konto hat auf dieser Konsole keine Rechte."))
             if e.code == 404:
                 raise SyncError("Adresse nicht gefunden. Ist die Network-App aktuell und die Adresse richtig?")
             raise SyncError(f"UniFi antwortet mit Fehler {e.code}.")
