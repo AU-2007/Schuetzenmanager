@@ -139,6 +139,26 @@ Eigene Erklärungen gehören auf eine eigene Seite.
 
 Passwörter gehören nicht ins Handbuch, sondern in einen Passwort-Tresor.
 
+## App-Konfiguration
+
+*Menü → Verwaltung → App-Konfiguration* bündelt alle Einstellungen mit einer Seitenleiste: Darstellung (Standardfarbe und
+-modus für neue Benutzer), Aufbewahrung (Handbuch-Versionen, Protokolle), Vereinsdaten & E-Mail, Benutzer, DISAG-Laptop,
+Zeitpläne & Sicherungen (Uhrzeiten, Anzahl Sicherungen, automatische Wartung, Neustart), Wartung, Caddy und UniFi-Abgleich.
+
+### DISAG-Laptop
+
+Der Laptop der DISAG-Anlage holt sich die Startlisten (mit Standbelegung) kommender Heimwettkämpfe selbst ab:
+
+1. *App-Konfiguration → DISAG-Laptop*: einschalten, **Schlüssel erzeugen**, **Programm für den Laptop** herunterladen.
+2. Am Laptop (normaler Benutzer): `powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten`, Schlüssel einfügen.
+   Danach läuft alle 2 Minuten ein Abruf (Windows-Aufgabenplanung) und legt die Dateien nach `C:\DISAG-Import`.
+3. In OpticScore-Server einmal *Import von Wettkampfdaten* mit einer der Dateien öffnen, die Spalten zuordnen und als
+   Konfiguration „Schützenmanager“ speichern. Am Wettkampftag: Import → Datei → Konfiguration → Start → Wettkampf öffnen.
+
+Der Laptop braucht nur HTTPS zur Adresse der App (in UniFi gezielt freigeben, wenn er sonst kein Internet hat).
+Der Schlüssel darf nur diese Startlisten lesen; in der App liegt nur sein SHA-256, am Laptop ist er per Windows (DPAPI)
+verschlüsselt. Ein neuer Schlüssel macht den alten ungültig.
+
 ## Zwei-Faktor-Anmeldung
 
 Für Admins ist ein zweiter Faktor Pflicht. Ohne ihn leitet die App auf die Seite *Sicherheit & Anmeldung* um. Den

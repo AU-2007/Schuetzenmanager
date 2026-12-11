@@ -96,5 +96,64 @@
 
   <div><button class="btn primary" {{ 'disabled' if not runner or busy }}>Speichern</button></div>
 </form>
+
+{% elif bereich == 'disag' %}
+<p class="muted doc-lead">Sobald bei einem Heimwettkampf Uhrzeit und Standbelegung gespeichert sind, holt sich der DISAG-Laptop die Startliste von selbst (alle 2 Minuten) und legt sie in den Ordner <code>C:\DISAG-Import</code>. In OpticScore dann nur noch importieren und den Wettkampf öffnen.</p>
+
+{% if new_key %}
+<div class="card stack doc-key">
+  <h2 style="margin:0">Neuer Geräteschlüssel</h2>
+  <p style="margin:0">Jetzt am Laptop beim Einrichten einfügen. Er wird <b>nur dieses eine Mal</b> angezeigt; ein alter Schlüssel gilt ab sofort nicht mehr.</p>
+  <input class="mono" value="{{ new_key }}" readonly onclick="this.select()" aria-label="Geräteschlüssel">
+</div>
+{% endif %}
+
+<form method="post" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="save">
+  <label class="check"><input type="checkbox" name="on" value="1" {{ 'checked' if disag.on }}> Startlisten an den DISAG-Laptop geben</label>
+  <label>Wettkämpfe so viele Tage im Voraus <span class="muted small">(1–90)</span>
+    <input type="number" name="days" value="{{ disag.days }}" min="1" max="90" inputmode="numeric" required class="cfg-num"></label>
+  <div><button class="btn primary">Speichern</button></div>
+</form>
+
+<section class="card stack">
+  <h2 style="margin:0">Laptop</h2>
+  <p style="margin:0">{% if not disag.has_key %}Noch kein Geräteschlüssel.{% elif disag.seen %}Zuletzt gemeldet: {{ disag.seen|seit }}{% if disag.seen_ip %} <span class="muted small">(von {{ disag.seen_ip }})</span>{% endif %}{% else %}Schlüssel vorhanden, der Laptop hat sich noch nicht gemeldet.{% endif %}</p>
+  <div class="row-actions">
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="key">
+      <button class="btn">{{ 'Neuen Schlüssel erzeugen' if disag.has_key else 'Schlüssel erzeugen' }}</button></form>
+    <a class="btn" href="{{ url_for('disag_script') }}" download>{{ ico('download') }} Programm für den Laptop</a>
+    {% if disag.has_key %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="forget">
+      <button class="btn danger">Schlüssel löschen</button></form>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <h2 style="margin:0 0 6px">Startlisten, die der Laptop gerade bekommt</h2>
+  {% if not disag.on %}<p class="muted" style="margin:0">Ausgeschaltet.</p>
+  {% elif previews %}
+  <table class="log">
+    <thead><tr><th>Wettkampf</th><th>Schützen</th><th>Datei</th></tr></thead>
+    <tbody>{% for p in previews %}
+      <tr><td><a href="{{ url_for('match', mid=p.id) }}">{{ p.date|datum }} {{ p.time }} · {{ p.team }} – {{ p.opponent }}</a></td><td>{{ p.n }}</td><td class="small mono">{{ p.name }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted" style="margin:0">Keine. Es kommen nur Heimwettkämpfe von gestern bis in {{ disag.days }} Tagen, die eine Uhrzeit und eine Standbelegung haben.</p>{% endif %}
+</section>
+
+<details class="card fold">
+  <summary>So richtest du den Laptop ein</summary>
+  <ol>
+    <li><b>Netz:</b> Der Laptop muss die App erreichen. Hat er sonst kein Internet, in UniFi eine Regel anlegen: nur der DISAG-Laptop darf zur Adresse der App über HTTPS (Port 443), alles andere bleibt gesperrt.</li>
+    <li>Oben <b>Schlüssel erzeugen</b> und <b>Programm für den Laptop</b> herunterladen, die Datei auf den Laptop kopieren (z. B. per USB-Stick).</li>
+    <li>Am Laptop PowerShell öffnen (normaler Benutzer, kein Admin nötig) und ausführen:<br>
+      <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code><br>
+      Schlüssel einfügen, wenn er abgefragt wird. Das Programm prüft die Verbindung und ruft danach alle 2 Minuten ab, solange der Benutzer angemeldet ist.</li>
+    <li><b>Einmalig in OpticScore-Server:</b> Import von Wettkampfdaten → eine Datei aus <code>C:\DISAG-Import</code> wählen → die Spalten zuordnen (Wettkampf, Durchgang, Stand, Name, Vorname, Verein, Mannschaft, Jahrgang, Geschlecht, Ausweisnummer …) → als Konfiguration <i>Schützenmanager</i> speichern.</li>
+    <li><b>Am Wettkampftag:</b> Import von Wettkampfdaten → Datei wählen → Konfiguration <i>Schützenmanager</i> → Start → Wettkampf öffnen.</li>
+  </ol>
+  <p class="tip">Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Entfernen: <code>.\disag-abruf.ps1 -Entfernen</code></p>
+</details>
 {% endif %}
 {% endblock %}

@@ -249,9 +249,17 @@
         <li><b>Aufbewahrung:</b> wie viele Versionen und Sicherungen das Handbuch je Seite aufhebt und wie lange die Protokolle bleiben.</li>
         <li><b>Vereinsdaten &amp; E-Mail</b> und <b>Benutzer</b>.</li>
         <li><b>Zeitpläne &amp; Sicherungen:</b> Uhrzeit der täglichen Sicherung, wie viele Sicherungen bleiben, wann die automatische Wartung läuft, ob dabei neue App-Versionen kommen und wann der Server nach Kernel-Updates neu startet.</li>
+        <li><b>DISAG-Laptop:</b> Startlisten mit Standbelegung landen von selbst auf dem Laptop der DISAG-Anlage.</li>
         <li><b>Wartung &amp; Updates</b>, <b>Caddy (Proxy)</b> und <b>UniFi-Abgleich</b>.</li>
       </ul>
       <p class="tip">Zeitpläne gehen als Auftrag an den Server; das Ergebnis steht danach unter Wartung &amp; Updates.</p>
+    </details>
+    <details class="card help" id="hilfe-disag-laptop">
+      <summary>Startlisten automatisch auf den DISAG-Laptop</summary>
+      <p>Unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Konfiguration → DISAG-Laptop</a> einschalten, einen Geräteschlüssel erzeugen und das Programm für den Laptop herunterladen. Am Laptop einmal <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code> ausführen und den Schlüssel einfügen.</p>
+      <p>Danach holt der Laptop alle 2 Minuten die Startlisten aller Heimwettkämpfe, die eine Uhrzeit und eine Standbelegung haben, und legt sie in <code>C:\DISAG-Import</code>. Wird die Standbelegung geändert, wird die Datei ersetzt; vorbei gegangene Wettkämpfe verschwinden.</p>
+      <p>In OpticScore-Server einmal unter <b>Import von Wettkampfdaten</b> die Spalten zuordnen und als Konfiguration speichern. Am Wettkampftag: Import → Datei → Konfiguration → Start, dann den Wettkampf öffnen.</p>
+      <p class="tip">Hat der Laptop sonst kein Internet, braucht er in der Firewall nur eine Freigabe zur Adresse der App über HTTPS.</p>
     </details>
     <details class="card help" id="hilfe-mail">
       <summary>E-Mail-Versand einrichten</summary>

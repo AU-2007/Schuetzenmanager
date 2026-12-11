@@ -4685,7 +4685,8 @@ ZEITPLAN_NUMS = {"tage": ("Tägliche Sicherungen aufheben (Tage)", 1, 365),
                  "neubau": ("Sicherungen vor Updates behalten", 1, 20),
                  "manuell": ("Sicherungen von Hand behalten", 1, 50)}
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
-CFG_SECTIONS = {"darstellung": "Darstellung", "aufbewahrung": "Aufbewahrung", "server": "Zeitpläne & Sicherungen"}
+CFG_SECTIONS = {"darstellung": "Darstellung", "aufbewahrung": "Aufbewahrung", "server": "Zeitpläne & Sicherungen",
+                "disag": "DISAG-Laptop"}
 
 
 def zeitplan_param(form):
@@ -4756,17 +4757,51 @@ def cfg_page(bereich):
             for k in CFG_NUMS:
                 set_setting(k, str(int(request.form[k])))
             flash("Gespeichert. Ältere Versionen fallen beim nächsten Speichern der jeweiligen Seite weg.", "success")
+        elif bereich == "disag":
+            action = request.form.get("action")
+            if action == "save":
+                days = request.form.get("days", "").strip()
+                if not days.isdigit() or not 1 <= int(days) <= 90:
+                    flash("Tage im Voraus: bitte eine Zahl von 1 bis 90.", "error")
+                    return redirect(url_for("cfg_page", bereich=bereich))
+                set_setting("disag_on", "1" if request.form.get("on") else "0")
+                set_setting("disag_days", str(int(days)))
+                flash("Gespeichert.", "success")
+            elif action == "key":
+                tok = secrets.token_urlsafe(32)
+                set_setting("disag_key_hash", hashlib.sha256(tok.encode()).hexdigest())
+                set_setting("disag_seen", "")
+                set_setting("disag_seen_ip", "")
+                # Schlüssel nur in dieser Antwort zeigen (nicht über flash: der steht im Cookie)
+                return render_cfg(bereich, new_key=tok)
+            elif action == "forget":
+                for k in ("disag_key_hash", "disag_seen", "disag_seen_ip"):
+                    set_setting(k, "")
+                flash("Schlüssel gelöscht. Der Laptop bekommt keine Startlisten mehr, bis du einen neuen einträgst.", "success")
+            else:
+                abort(400)
         else:
             abort(405)
         return redirect(url_for("cfg_page", bereich=bereich))
+    return render_cfg(bereich)
+
+
+def render_cfg(bereich, new_key=None):
     maint = maintenance_status() or {}
-    return render_template("konfiguration.html", bereich=bereich, SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
+    disag = disag_cfg()
+    previews = [{"name": oss_file_name(m, t), "n": n, "date": m["date"], "time": m["time"], "team": t["name"],
+                 "opponent": m["opponent"], "id": m["id"]} for m, t, _d, n in disag_matches()] if bereich == "disag" else []
+    resp = render_template("konfiguration.html", bereich=bereich, new_key=new_key, disag=disag, previews=previews, SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
                            def_theme=setting("default_theme") or "auto", def_accent=setting("default_accent") or "gruen",
                            NUMS=CFG_NUMS, nums={k: cfg_int(k) for k in CFG_NUMS},
                            z=zeitplan_now(maint), ZNUMS=ZEITPLAN_NUMS, DAYS=ZEITPLAN_DAYS, maint=maint,
                            timers=maint.get("timers") if isinstance(maint.get("timers"), dict) else {},
                            runner=os.path.isdir(os.path.join(JOBS_DIR, "queue")) and bool(maint.get("runner_installed")),
                            busy=any(j.get("state") in ("queued", "running") for j in job_list()))
+    if new_key:
+        resp = app.make_response(resp)
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 def server_info():
@@ -5742,7 +5777,8 @@ def standplan(mid):
     need = -(-len(everyone) // lanes) if everyone else 1
     missing = [s_["name"] for s_ in everyone if not (s_["pass_nr"] or s_["player_id"])]
     no_year = sum(1 for s_ in everyone if not (s_["birth_year"] and s_["gender"]))
-    return render_template("standplan.html", m=m, t=t, manage=manage, area=area, lanes=lanes, own=own, opp=opp,
+    disag_auto = manage and disag_cfg()["on"] and disag_cfg()["has_key"] and any(x[0]["id"] == m["id"] for x in disag_matches())
+    return render_template("standplan.html", disag_auto=disag_auto, m=m, t=t, manage=manage, area=area, lanes=lanes, own=own, opp=opp,
                            waffenart=WAFFENART.get(t["discipline"], ""), missing=missing, no_year=no_year,
                            grid=grid, unplaced=unplaced, relay_choices=range(1, max(relays, need) + 2),
                            need=need, default_lanes=range_setting("lanes_kk" if area == "KK" else "lanes_lg"))
@@ -5848,6 +5884,117 @@ def team_flex_export(tid):
             for r in q("""SELECT u.* FROM team_members tm JOIN users u ON u.id=tm.user_id
                           WHERE tm.team_id=? AND u.active=1 ORDER BY u.name""", (tid,))]
     return csv_response(flex_csv(rows, WAFFENART.get(t["discipline"], "")), f"{t['name']}_FLEX_SchuetzenMitVereinWaffenart")
+
+
+# ---------------------------------------------------------------- DISAG-Laptop (Abruf)
+# Ein kleines Programm auf dem DISAG-Laptop (scripts/disag-abruf.ps1) fragt alle 2 Minuten nach Startlisten
+# kommender Heimwettkämpfe und legt sie als CSV in einen Ordner. In OpticScore dann: Import von Wettkampfdaten
+# mit der gespeicherten Vorlage -> Start. Der Laptop meldet sich nur mit einem Geräteschlüssel an (nur lesen,
+# nur diese Startlisten); gespeichert wird nur dessen SHA-256.
+OSS_COLUMNS = ["Wettkampf", "Durchgang", "Stand", "Name", "Vorname", "Verein", "Mannschaft", "Jahrgang", "Geschlecht",
+               "Waffenart", "Disziplin", "Ausweisnummer", "Heim/Gast"]
+OSS_GENDER = {"m": "M", "w": "W", "d": "D"}
+
+
+def disag_cfg():
+    return {"on": setting("disag_on") == "1", "days": min(90, max(1, doc_int(setting("disag_days", "14"), 14))),
+            "has_key": bool(setting("disag_key_hash")), "seen": setting("disag_seen"), "seen_ip": setting("disag_seen_ip")}
+
+
+def oss_file_name(m, t):
+    raw = f"{m['date']} {(m['time'] or '')[:5].replace(':', '-')} {t['name']} - {m['opponent']}"
+    name = re.sub(r"[^\w .,()+-]", "", raw, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", name).strip()[:120] + ".csv"
+
+
+def oss_csv(m, t):
+    """Startliste eines Wettkampfs für den OpticScore-Import: ein Schütze je Zeile mit Durchgang 'TT.MM.JJJJ HH:MM'."""
+    import csv
+    import io
+    own, opp = starters(m, t)
+    rows = [s_ for s_ in own + opp if s_["lane"]]
+    rows.sort(key=lambda x: (x["relay"] or 1, x["lane"] or 99, x["pos"]))
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    w.writerow(OSS_COLUMNS)
+    title = f"{t['name']} - {m['opponent']}"
+    for s_ in rows:
+        first, last = split_name(s_["name"])
+        n = int(s_["key"][1:])
+        w.writerow([title, f"{fmt_date_plain(m['date'])} {relay_start(m, s_['relay'] or 1)}", s_["lane"], last, first,
+                    s_["club"] or "", s_["team"] or "", s_["birth_year"] or "", OSS_GENDER.get(s_["gender"] or "", ""),
+                    WAFFENART.get(t["discipline"], ""), t["discipline"] or "",
+                    s_["pass_nr"] or s_["player_id"] or str((90000 if s_["own"] else 95000) + n), s_["side"]])
+    return buf.getvalue().encode("cp1252", errors="replace"), len(rows)
+
+
+def disag_matches():
+    """Heimwettkämpfe von gestern bis in N Tagen mit Uhrzeit und mindestens einem Stand -> [(match, team, bytes, n)]."""
+    cfg = disag_cfg()
+    start = (date.today() - timedelta(days=1)).isoformat()
+    end = (date.today() + timedelta(days=cfg["days"])).isoformat()
+    out = []
+    for m in q("SELECT * FROM matches WHERE home=1 AND date BETWEEN ? AND ? AND time != '' ORDER BY date, time", (start, end)):
+        t = get_team(m["team_id"])
+        data, n = oss_csv(m, t)
+        if n:
+            out.append((m, t, data, n))
+    return out
+
+
+def disag_device():
+    """Geräteschlüssel aus 'Authorization: Bearer …' prüfen. Gibt True zurück oder bricht mit 401/404 ab."""
+    import hashlib
+    cfg = disag_cfg()
+    if not cfg["on"] or not cfg["has_key"]:
+        abort(404)
+    auth = request.headers.get("Authorization", "")
+    tok = auth[7:].strip() if auth.startswith("Bearer ") else ""
+    if not (20 <= len(tok) <= 100) or not secrets.compare_digest(
+            hashlib.sha256(tok.encode()).hexdigest(), setting("disag_key_hash")):
+        time.sleep(0.5)
+        abort(401)
+    now = datetime.now().isoformat(timespec="seconds")
+    if setting("disag_seen")[:16] != now[:16]:          # höchstens einmal je Minute schreiben
+        set_setting("disag_seen", now)
+        set_setting("disag_seen_ip", (request.remote_addr or "")[:45])
+    return True
+
+
+@app.route("/disag/abruf")
+def disag_list():
+    import hashlib
+    disag_device()
+    files = [{"id": m["id"], "name": oss_file_name(m, t), "sha256": hashlib.sha256(data).hexdigest(), "starter": n}
+             for m, t, data, n in disag_matches()]
+    resp = jsonify({"files": files})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/disag/abruf/<int:mid>")
+def disag_file(mid):
+    disag_device()
+    for m, t, data, _n in disag_matches():
+        if m["id"] == mid:
+            resp = app.response_class(data, mimetype="text/csv; charset=windows-1252")
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+    abort(404)
+
+
+@app.route("/admin/konfiguration/disag/disag-abruf.ps1")
+@admin_required
+def disag_script():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "disag-abruf.ps1")
+    base = (setting("public_url") or request.host_url).rstrip("/")
+    if not re.match(r"^https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~/-]*)?$", base):
+        abort(400)
+    text = open(path, encoding="utf-8").read().replace("__SERVER__", base)
+    # Windows PowerShell 5.1 erwartet UTF-8 mit BOM und CRLF
+    data = "\ufeff".encode("utf-8") + text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+    return app.response_class(data, mimetype="application/octet-stream",
+                              headers={"Content-Disposition": 'attachment; filename="disag-abruf.ps1"'})
 
 
 def fmt_date_plain(iso):

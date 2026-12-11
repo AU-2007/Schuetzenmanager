@@ -1151,3 +1151,11 @@ a.doc-tag:hover { text-decoration: none; border-color: var(--green-2); color: va
 .doc-rev-acts form { margin: 0; }
 .doc-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-radius: 9px; background: var(--blue-soft); color: var(--blue); margin: 0 0 12px; }
 .doc-sync a { color: inherit; text-decoration: underline; }
+
+/* App-Konfiguration */
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row-actions form { margin: 0; }
+.cfg-num { max-width: 140px; }
+.doc-key { border-color: var(--green-2); }
+.doc-key input { width: 100%; font-size: .95rem; }
+.cfg-layout .doc-main > .card { margin-bottom: 14px; }
