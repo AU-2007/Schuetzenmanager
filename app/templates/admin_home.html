@@ -15,7 +15,7 @@
     <a class="todo-row" href="{{ href }}"><span class="pill {{ 'av-ja' if done else 'av-vielleicht' }}">{{ 'Erledigt' if done else 'Offen' }}</span>{{ label }}</a>
     {% endfor %}
   </div>
-  <p class="muted small">Die Liste verschwindet, sobald alles erledigt ist. Schritt für Schritt erklärt unter <a href="{{ url_for('help_page') }}">Anleitungen</a>.</p>
+  <p class="muted small">Die Liste verschwindet, sobald alles erledigt ist. Schritt für Schritt erklärt unter <a href="{{ url_for('help_app') }}#admin">Anleitungen</a>.</p>
 </section>
 {% endif %}
 

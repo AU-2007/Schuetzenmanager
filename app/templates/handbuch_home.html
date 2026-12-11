@@ -1,0 +1,45 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}Anleitungen{% endblock %}
+{% block doc %}
+<div class="doc-page-head">
+  <div>
+    <h1>Anleitungen</h1>
+    <p class="muted doc-lead">Handbücher und Anleitungen des Vereins. Du siehst die Bücher, die für dich freigegeben sind.</p>
+  </div>
+  {% if me.role == 'admin' %}<a class="btn primary" href="{{ url_for('doc_book_new') }}">{{ ico('plus') }} Neues Buch</a>{% endif %}
+</div>
+
+<div class="doc-books">
+  <a class="card doc-book-card" href="{{ url_for('help_app') }}">
+    <span class="doc-book-icon">{{ ico('phone') }}</span>
+    <span class="doc-book-text"><b>App-Anleitung</b><span class="muted small">Zu- und Absagen, Kalender, Mannschaften, Verwaltung</span></span>
+  </a>
+  {% for b in nav.books %}
+  <a class="card doc-book-card" href="{{ url_for('doc_book', bid=b.id) }}">
+    <span class="doc-book-icon">{{ ico('book') }}</span>
+    <span class="doc-book-text">
+      <b>{{ b.title }}</b>
+      {% if b.description %}<span class="muted small">{{ b.description|truncate(110) }}</span>{% endif %}
+      <span class="doc-book-meta small">
+        <span>{{ b.pages }} Seite{{ 'n' if b.pages != 1 }}</span>
+        {% if b.visible != 'alle' %}<span class="doc-badge">{{ ico('lock') }}{{ 'Leitung' if b.visible == 'leitung' else 'Eingeschränkt' }}</span>{% endif %}
+        {% if me.role == 'admin' and b.shared %}<span class="doc-badge">{{ ico('share') }}{{ b.shared }} freigegeben</span>{% endif %}
+        {% if b.mine == 'bearbeiten' %}<span class="doc-badge ok">{{ ico('edit') }}Du darfst bearbeiten</span>{% endif %}
+      </span>
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% if not nav.books and me.role == 'admin' %}
+  <p class="muted">Noch keine eigenen Bücher. Lege z. B. „Netzwerk & IT“, „Meyton“ oder „DISAG“ an.</p>
+{% endif %}
+
+{% if recent %}
+<h2>Zuletzt geändert</h2>
+<div class="card flush">
+  {% for p in recent %}
+  <a class="row-link doc-row" href="{{ url_for('doc_page', pid=p.id) }}">{{ ico('page') }}<span class="doc-row-main">{{ p.title }} <span class="muted small">· {{ p.book_title }}</span></span><span class="muted small nowrap">{{ p.updated[:10]|datum }}</span></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

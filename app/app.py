@@ -426,6 +426,65 @@ CREATE TABLE IF NOT EXISTS sessions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created TEXT NOT NULL
 );
+-- Handbuch: Bücher -> Kapitel -> Seiten (Anleitungen, Netzwerk-Doku, Meyton, DISAG …)
+CREATE TABLE IF NOT EXISTS doc_books (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  visible TEXT NOT NULL DEFAULT 'alle',          -- alle | leitung | admin
+  sort INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doc_chapters (
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER NOT NULL REFERENCES doc_books(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS doc_pages (
+  id INTEGER PRIMARY KEY,
+  book_id INTEGER NOT NULL REFERENCES doc_books(id) ON DELETE CASCADE,
+  chapter_id INTEGER REFERENCES doc_chapters(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '',                 -- Stichwörter, mit Komma getrennt
+  sort INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL,
+  updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  rev INTEGER NOT NULL DEFAULT 1                 -- zählt jedes Speichern (erkennt gleichzeitiges Bearbeiten)
+);
+CREATE TABLE IF NOT EXISTS doc_revisions (      -- frühere Fassungen einer Seite
+  id INTEGER PRIMARY KEY,
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  tags TEXT NOT NULL DEFAULT '',
+  created TEXT NOT NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS doc_files (          -- Bilder und Anhänge (PDF, ZIP) einer Seite; nur in der Datenbank,
+  id INTEGER PRIMARY KEY,                       -- nie als Datei auf dem Server, nie entpackt (kommen mit ins Backup)
+  page_id INTEGER NOT NULL REFERENCES doc_pages(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  created TEXT NOT NULL,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind TEXT NOT NULL DEFAULT 'bild',             -- bild | pdf | zip
+  info TEXT NOT NULL DEFAULT ''                  -- ZIP: Inhaltsverzeichnis als JSON
+);
+CREATE TABLE IF NOT EXISTS doc_access (         -- Freigaben einzelner Personen für ein Buch
+  book_id INTEGER NOT NULL REFERENCES doc_books(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  level TEXT NOT NULL,                          -- lesen | bearbeiten
+  PRIMARY KEY (book_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS doc_pages_book ON doc_pages(book_id, chapter_id, sort);
+CREATE INDEX IF NOT EXISTS doc_rev_page ON doc_revisions(page_id, id);
+CREATE INDEX IF NOT EXISTS doc_files_page ON doc_files(page_id);
 CREATE TABLE IF NOT EXISTS absences (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -498,6 +557,9 @@ MIGRATIONS = [
     ("users", "notify_absage", "TEXT"),
     ("availability", "auto", "INTEGER NOT NULL DEFAULT 0"),  # 1 = durch Abwesenheit gesetzt
     ("teams", "archived", "INTEGER NOT NULL DEFAULT 0"),     # 1 = frühere Saison (Archiv)
+    ("doc_pages", "rev", "INTEGER NOT NULL DEFAULT 1"),      # Handbuch: zählt jedes Speichern
+    ("doc_files", "kind", "TEXT NOT NULL DEFAULT 'bild'"),
+    ("doc_files", "info", "TEXT NOT NULL DEFAULT ''"),
 ]
 RIDE_MODES = {"fahrer": "Ich fahre", "mitfahrer": "Brauche Mitfahrt", "selbst": "Eigene Anreise"}
 
@@ -2360,14 +2422,702 @@ def web_manifest():
     return resp
 
 
+@app.route("/anleitungen/app")
+@login_required
+def help_app():
+    """Eingebaute Kurzanleitungen zur App, je nach Rolle (Admin-Themen nur für Admins)."""
+    role = current_user()["role"]
+    return render_template("hilfe.html", nav=doc_nav(), is_admin=role == "admin", is_leader=role in ("admin", "leader"),
+                           is_trainer=role in ("admin", "trainer"), can_cancel=role in ("admin", "leader", "trainer"),
+                           platform=device_platform())
+
+
+# ---------------------------------------------------------------- Handbuch (Anleitungen als Bücher)
+import handbuch_md as MD
+
+DOC_VIS = {"alle": "Alle Mitglieder", "leitung": "Mannschaftsführer, Trainer und Admins",
+           "admin": "Nur Admins und freigegebene Personen"}
+DOC_ACCESS = {"lesen": "Lesen", "bearbeiten": "Lesen und bearbeiten"}
+# Feste Symbole fürs Handbuch (Linien-Icons wie im Profilmenü, keine Benutzereingaben)
+DOC_ICONS = {
+    "book": '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>',
+    "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    "page": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    "lock": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "share": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.4 3.5 5.5"/>',
+    "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "phone": '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    "image": '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    "pdf": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 16v-4h1.5a1.3 1.3 0 0 1 0 2.6H8.5"/>',
+    "zip": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M11 5h1M11 8h1M11 11h1M10.5 14h2v3.5h-2z"/>',
+    "clip": '<path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.1 8.1a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/>',
+    "download": '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    "print": '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "history": '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5M12 7.5V12l3 2"/>',
+    "trash": '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    "undo": '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    "redo": '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    "list": '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>',
+    "numlist": '<path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.2V9M3.8 9h2.6M3.8 14.5a1.3 1.3 0 0 1 2.5.4c0 .9-2.5 2-2.5 3.1h2.6"/>',
+    "checklist": '<rect x="3" y="4" width="6" height="6" rx="1"/><path d="m4.6 7 1.1 1.1L7.8 6M12 7h9"/><rect x="3" y="14" width="6" height="6" rx="1"/><path d="M12 17h9"/>',
+    "outdent": '<path d="M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4"/>',
+    "indent": '<path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4"/>',
+    "alert": '<path d="M10.3 4 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+    "link": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    "minus": '<path d="M4 12h16"/>',
+    "eraser": '<path d="m7 20-3.3-3.3a1.5 1.5 0 0 1 0-2.1L14.6 3.7a1.5 1.5 0 0 1 2.1 0l3.6 3.6a1.5 1.5 0 0 1 0 2.1L10 20H7zM20 20H10M9 9.5l5.5 5.5"/>',
+    "code": '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
+    "text": '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
+    "left": '<path d="m15 18-6-6 6-6"/>',
+    "right": '<path d="m9 18 6-6-6-6"/>',
+    "shield": '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/>',
+    "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 0 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>',
+}
+
+
+@app.template_global()
+def ico(name, label=None):
+    """Linien-Icon als SVG. Mit label: für Screenreader beschriftet, sonst nur Deko."""
+    from markupsafe import Markup, escape
+    aria = f'role="img" aria-label="{escape(label)}"' if label else 'aria-hidden="true"'
+    return Markup(f'<svg class="ico" viewBox="0 0 24 24" {aria}>{DOC_ICONS.get(name, "")}</svg>')
+DOC_ZIP_MAX_FILES = 2000            # Einträge in einem ZIP-Anhang
+DOC_ZIP_MAX_UNPACKED = 500 * 1024 * 1024   # entpackt höchstens (Schutz vor ZIP-Bomben)
+DOC_ZIP_MAX_RATIO = 200             # Kompressionsrate je Eintrag
+DOC_REV_KEEP = 3             # so viele frühere Fassungen je Seite aufheben (älteste fällt weg)
+DOC_BODY_MAX = 200_000       # Zeichen je Seite
+DOC_IMG_MAX_SIDE = 2400      # größere Bilder werden verkleinert
+DOC_IMG_TYPES = {"png", "jpg", "jpeg", "webp", "gif"}
+
+
+def doc_levels():
+    """Welche Sichtbarkeiten die angemeldete Person lesen darf."""
+    role = current_user()["role"]
+    if role == "admin":
+        return ("alle", "leitung", "admin")
+    if role in ("leader", "trainer"):
+        return ("alle", "leitung")
+    return ("alle",)
+
+
+def doc_is_admin():
+    return current_user()["role"] == "admin"
+
+
+def _vis_sql(alias="b"):
+    """SQL-Bedingung: Bücher, die die angemeldete Person lesen darf (Rolle oder persönliche Freigabe)."""
+    if doc_is_admin():
+        return "1=1", ()
+    lv = doc_levels()
+    return (f"({alias}.visible IN ({','.join('?' * len(lv))}) OR EXISTS "
+            f"(SELECT 1 FROM doc_access da WHERE da.book_id={alias}.id AND da.user_id=?))", lv + (current_user()["id"],))
+
+
+def doc_grant(bid):
+    r = q("SELECT level FROM doc_access WHERE book_id=? AND user_id=?", (bid, current_user()["id"]), one=True)
+    return r["level"] if r else ""
+
+
+def doc_can_read(book):
+    return doc_is_admin() or book["visible"] in doc_levels() or doc_grant(book["id"]) != ""
+
+
+def doc_can_edit(book):
+    return doc_is_admin() or doc_grant(book["id"]) == "bearbeiten"
+
+
+def doc_need_edit(book):
+    if not doc_can_edit(book):
+        abort(403)
+
+
+def doc_books_visible():
+    where, args = _vis_sql()
+    uid = current_user()["id"]
+    return q(f"""SELECT b.*, (SELECT COUNT(*) FROM doc_pages p WHERE p.book_id=b.id) pages,
+                        (SELECT level FROM doc_access da WHERE da.book_id=b.id AND da.user_id=?) mine,
+                        (SELECT COUNT(*) FROM doc_access da WHERE da.book_id=b.id) shared
+                 FROM doc_books b WHERE {where} ORDER BY b.sort, b.title COLLATE NOCASE""", (uid,) + tuple(args))
+
+
+def doc_books_editable():
+    return [b for b in doc_books_visible() if doc_is_admin() or b["mine"] == "bearbeiten"]
+
+
+def doc_book_or_404(bid):
+    b = q("SELECT * FROM doc_books WHERE id=?", (bid,), one=True)
+    if not b or not doc_can_read(b):
+        abort(404)              # nicht freigegebene Bücher gibt es für diese Person nicht
+    return b
+
+
+def doc_page_or_404(pid):
+    p = q("""SELECT p.*, b.title book_title, b.visible, c.title chapter_title, u.name updated_by_name
+             FROM doc_pages p JOIN doc_books b ON b.id=p.book_id
+             LEFT JOIN doc_chapters c ON c.id=p.chapter_id LEFT JOIN users u ON u.id=p.updated_by
+             WHERE p.id=?""", (pid,), one=True)
+    if not p or not doc_can_read({"id": p["book_id"], "visible": p["visible"]}):
+        abort(404)
+    return p
+
+
+def doc_tree(bid):
+    """Inhalt eines Buchs: Seiten ohne Kapitel, dann die Kapitel mit ihren Seiten."""
+    chapters = q("SELECT * FROM doc_chapters WHERE book_id=? ORDER BY sort, title COLLATE NOCASE", (bid,))
+    pages = q("SELECT id, title, chapter_id, tags, updated FROM doc_pages WHERE book_id=? ORDER BY sort, title COLLATE NOCASE",
+              (bid,))
+    loose = [p for p in pages if p["chapter_id"] is None]
+    tree = [(c, [p for p in pages if p["chapter_id"] == c["id"]]) for c in chapters]
+    order = loose + [p for _c, ps in tree for p in ps]
+    return loose, tree, order
+
+
+def doc_int(v, default=0):
+    try:
+        return max(-9999, min(9999, int(str(v).strip())))
+    except (TypeError, ValueError):
+        return default
+
+
+def doc_text(name, limit):
+    return (request.form.get(name) or "").replace("\x00", "").strip()[:limit]
+
+
+def doc_tags(raw):
+    seen, out = set(), []
+    for t in (raw or "").replace(";", ",").split(","):
+        t = " ".join(t.split())[:40]
+        if t and t.casefold() not in seen:
+            seen.add(t.casefold()); out.append(t)
+    return ", ".join(out[:20])
+
+
+@app.template_filter("doc_taglist")
+def doc_taglist(raw):
+    return [t.strip() for t in (raw or "").split(",") if t.strip()]
+
+
+def doc_now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def doc_touch_book(bid):
+    ex("UPDATE doc_books SET updated=? WHERE id=?", (doc_now(), bid))
+
+
+def doc_add_revision(page):
+    """Aktuelle Fassung als Version aufheben, nur die letzten DOC_REV_KEEP behalten."""
+    ex("INSERT INTO doc_revisions (page_id, title, body, tags, created, user_id) VALUES (?,?,?,?,?,?)",
+       (page["id"], page["title"], page["body"], page["tags"], page["updated"], page["updated_by"]))
+    ex("""DELETE FROM doc_revisions WHERE page_id=? AND id NOT IN
+          (SELECT id FROM doc_revisions WHERE page_id=? ORDER BY id DESC LIMIT ?)""", (page["id"], page["id"], DOC_REV_KEEP))
+
+
+def doc_nav(book=None, page=None, toc=None):
+    """Daten für die Seitenleiste."""
+    nav = {"books": doc_books_visible(), "book": book, "page": page, "loose": [], "tree": [], "toc": toc or []}
+    if book:
+        nav["loose"], nav["tree"], _ = doc_tree(book["id"])
+    return nav
+
+
 @app.route("/anleitungen")
 @login_required
 def help_page():
-    """Kurze Anleitungen, je nach Rolle (Admin-Themen nur für Admins)."""
-    role = current_user()["role"]
-    return render_template("hilfe.html", is_admin=role == "admin", is_leader=role in ("admin", "leader"),
-                           is_trainer=role in ("admin", "trainer"), can_cancel=role in ("admin", "leader", "trainer"),
-                           platform=device_platform())
+    """Startseite des Handbuchs: alle Bücher, die zur Rolle passen."""
+    where, args = _vis_sql()
+    recent = q(f"""SELECT p.id, p.title, p.updated, b.title book_title FROM doc_pages p JOIN doc_books b ON b.id=p.book_id
+                   WHERE {where} ORDER BY p.updated DESC LIMIT 6""", args)
+    return render_template("handbuch_home.html", nav=doc_nav(), recent=recent, VIS=DOC_VIS)
+
+
+@app.route("/anleitungen/suche")
+@login_required
+def doc_search():
+    raw = (request.args.get("q") or "").strip()[:100]
+    terms = [t for t in raw.casefold().split() if t][:8]
+    hits = []
+    if terms:
+        where, args = _vis_sql()
+        rows = q(f"""SELECT p.id, p.title, p.body, p.tags, p.updated, b.title book_title, c.title chapter_title
+                     FROM doc_pages p JOIN doc_books b ON b.id=p.book_id LEFT JOIN doc_chapters c ON c.id=p.chapter_id
+                     WHERE {where}""", args)
+        for r in rows:
+            title, tags, body = r["title"].casefold(), r["tags"].casefold(), MD.plain(r["body"])
+            hay = " ".join((title, tags, body.casefold(), r["book_title"].casefold(), (r["chapter_title"] or "").casefold()))
+            if not all(t in hay for t in terms):
+                continue
+            score = sum(5 * (t in title) + 3 * (t in tags) + min(body.casefold().count(t), 5) for t in terms)
+            hits.append((score, r, doc_snippet(body, terms)))
+        hits.sort(key=lambda h: (-h[0], h[1]["title"].casefold()))
+    return render_template("handbuch_search.html", nav=doc_nav(), q=raw, hits=hits[:50], total=len(hits))
+
+
+def doc_snippet(text, terms, width=90):
+    """Ausschnitt um den ersten Treffer, Suchwörter mit <mark> (alles andere escaped)."""
+    from markupsafe import Markup, escape
+    low = text.casefold()
+    pos = min([low.find(t) for t in terms if t in low] or [0])
+    start = max(0, pos - width)
+    part = text[start:pos + width * 2]
+    if start:
+        part = "… " + part
+    if start + width * 3 < len(text):
+        part += " …"
+    pattern = re.compile("(" + "|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True)) + ")", re.I)
+    return Markup("".join(f"<mark>{escape(x)}</mark>" if i % 2 else str(escape(x))
+                          for i, x in enumerate(pattern.split(part))))
+
+
+# ---- Bücher
+@app.route("/anleitungen/buch/neu", methods=["GET", "POST"])
+@admin_required
+def doc_book_new():
+    return doc_book_form(None)
+
+
+@app.route("/anleitungen/buch/<int:bid>/bearbeiten", methods=["GET", "POST"])
+@admin_required
+def doc_book_edit(bid):
+    return doc_book_form(doc_book_or_404(bid))
+
+
+def doc_users_for_access():
+    return q("SELECT id, name, username, role FROM users WHERE active=1 AND role!='admin' ORDER BY name COLLATE NOCASE")
+
+
+def doc_book_form(book):
+    people = doc_users_for_access()
+    access = {r["user_id"]: r["level"] for r in q("SELECT user_id, level FROM doc_access WHERE book_id=?", (book["id"],))} if book else {}
+    if request.method == "POST":
+        access = {}
+        for u in people:
+            lvl = request.form.get(f"acc_{u['id']}", "")
+            if lvl in DOC_ACCESS:
+                access[u["id"]] = lvl
+        title = doc_text("title", 120)
+        vis = request.form.get("visible", "alle")
+        if not title:
+            flash("Bitte einen Titel eingeben.", "error")
+        elif vis not in DOC_VIS:
+            flash("Unbekannte Sichtbarkeit.", "error")
+        else:
+            desc, sort = doc_text("description", 1000), doc_int(request.form.get("sort"))
+            if book:
+                ex("UPDATE doc_books SET title=?, description=?, visible=?, sort=?, updated=? WHERE id=?",
+                   (title, desc, vis, sort, doc_now(), book["id"]))
+                bid = book["id"]
+            else:
+                bid = ex("INSERT INTO doc_books (title, description, visible, sort, created, updated) VALUES (?,?,?,?,?,?)",
+                         (title, desc, vis, sort, doc_now(), doc_now()))
+            conn = db()
+            conn.execute("DELETE FROM doc_access WHERE book_id=?", (bid,))
+            conn.executemany("INSERT INTO doc_access (book_id, user_id, level) VALUES (?,?,?)",
+                             [(bid, uid, lvl) for uid, lvl in access.items()])
+            conn.commit()
+            flash("Buch gespeichert.", "ok")
+            return redirect(url_for("doc_book", bid=bid))
+    return render_template("handbuch_book_edit.html", nav=doc_nav(book), book=book, VIS=DOC_VIS, people=people,
+                           access=access, ACCESS=DOC_ACCESS)
+
+
+@app.route("/anleitungen/buch/<int:bid>")
+@login_required
+def doc_book(bid):
+    book = doc_book_or_404(bid)
+    loose, tree, _ = doc_tree(bid)
+    return render_template("handbuch_book.html", nav=doc_nav(book), book=book, loose=loose, tree=tree, VIS=DOC_VIS,
+                           can_edit=doc_can_edit(book))
+
+
+@app.route("/anleitungen/buch/<int:bid>/loeschen", methods=["POST"])
+@admin_required
+def doc_book_delete(bid):
+    book = doc_book_or_404(bid)
+    n = q("SELECT COUNT(*) n FROM doc_pages WHERE book_id=?", (bid,), one=True)["n"]
+    if n and request.form.get("confirm", "").strip() != "LÖSCHEN":
+        flash(f"Das Buch enthält {n} Seite(n). Zum Löschen bitte LÖSCHEN eintippen.", "error")
+        return redirect(url_for("doc_book_edit", bid=bid))
+    ex("DELETE FROM doc_books WHERE id=?", (bid,))
+    flash(f"Buch „{book['title']}“ gelöscht.", "ok")
+    return redirect(url_for("help_page"))
+
+
+# ---- Kapitel
+@app.route("/anleitungen/buch/<int:bid>/kapitel", methods=["POST"])
+@login_required
+def doc_chapter_new(bid):
+    doc_need_edit(doc_book_or_404(bid))
+    title = doc_text("title", 120)
+    if title:
+        ex("INSERT INTO doc_chapters (book_id, title, sort) VALUES (?,?,?)", (bid, title, doc_int(request.form.get("sort"))))
+        doc_touch_book(bid)
+        flash("Kapitel angelegt.", "ok")
+    return redirect(url_for("doc_book", bid=bid))
+
+
+@app.route("/anleitungen/kapitel/<int:cid>/bearbeiten", methods=["POST"])
+@login_required
+def doc_chapter_edit(cid):
+    c = q("SELECT * FROM doc_chapters WHERE id=?", (cid,), one=True) or abort(404)
+    doc_need_edit(doc_book_or_404(c["book_id"]))
+    title = doc_text("title", 120)
+    if title:
+        ex("UPDATE doc_chapters SET title=?, sort=? WHERE id=?", (title, doc_int(request.form.get("sort")), cid))
+        flash("Kapitel gespeichert.", "ok")
+    return redirect(url_for("doc_book", bid=c["book_id"]))
+
+
+@app.route("/anleitungen/kapitel/<int:cid>/loeschen", methods=["POST"])
+@login_required
+def doc_chapter_delete(cid):
+    c = q("SELECT * FROM doc_chapters WHERE id=?", (cid,), one=True) or abort(404)
+    doc_need_edit(doc_book_or_404(c["book_id"]))
+    ex("DELETE FROM doc_chapters WHERE id=?", (cid,))        # Seiten bleiben erhalten (ohne Kapitel)
+    flash("Kapitel gelöscht. Seine Seiten stehen jetzt direkt im Buch.", "ok")
+    return redirect(url_for("doc_book", bid=c["book_id"]))
+
+
+# ---- Seiten
+@app.route("/anleitungen/seite/<int:pid>")
+@login_required
+def doc_page(pid):
+    page = doc_page_or_404(pid)
+    book = doc_book_or_404(page["book_id"])
+    body, toc = MD.render(page["body"])
+    _l, _t, order = doc_tree(book["id"])
+    ids = [p["id"] for p in order]
+    k = ids.index(pid) if pid in ids else -1
+    prev_p = order[k - 1] if k > 0 else None
+    next_p = order[k + 1] if 0 <= k < len(order) - 1 else None
+    files = doc_files_of(pid)
+    revs = q("SELECT COUNT(*) n FROM doc_revisions WHERE page_id=?", (pid,), one=True)["n"]
+    from markupsafe import Markup
+    return render_template("handbuch_page.html", nav=doc_nav(book, page, toc), book=book, page=page, body=Markup(body),
+                           toc=toc, files=files, revs=revs, prev_p=prev_p, next_p=next_p, can_edit=doc_can_edit(book))
+
+
+def doc_files_of(pid):
+    rows = []
+    for f in q("SELECT id, name, mime, size, kind, info FROM doc_files WHERE page_id=? ORDER BY kind='bild', id", (pid,)):
+        d = dict(f)
+        try:
+            d["entries"] = json.loads(f["info"]) if f["kind"] == "zip" and f["info"] else None
+        except ValueError:
+            d["entries"] = None
+        rows.append(d)
+    return rows
+
+
+@app.template_filter("groesse")
+def fmt_size(n):
+    n = n or 0
+    if n < 1024:
+        return f"{n} Byte"
+    if n < 1024 * 1024:
+        return f"{n / 1024:.0f} KB"
+    return f"{n / 1024 / 1024:.1f} MB".replace(".", ",")
+
+
+def doc_place(raw, books):
+    """'b:<id>' oder 'c:<id>' aus dem Formular -> (book_id, chapter_id), nur sichtbare Bücher."""
+    kind, _, num = (raw or "").partition(":")
+    num = doc_int(num, -1)
+    ids = {b["id"] for b in books}
+    if kind == "b" and num in ids:
+        return num, None
+    if kind == "c":
+        c = q("SELECT id, book_id FROM doc_chapters WHERE id=?", (num,), one=True)
+        if c and c["book_id"] in ids:
+            return c["book_id"], c["id"]
+    return None, None
+
+
+def doc_md_upload():
+    """Optional hochgeladene .md/.txt-Datei -> (Titel aus erster # Zeile, Text)."""
+    f = request.files.get("mdfile")
+    if not f or not f.filename:
+        return "", ""
+    if not f.filename.lower().endswith((".md", ".markdown", ".txt")):
+        raise ValueError("Bitte eine Markdown-Datei (.md) oder Textdatei (.txt) wählen.")
+    data = f.read(1_000_001)
+    if len(data) > 1_000_000:
+        raise ValueError("Die Datei ist zu groß (höchstens 1 MB Text).")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    text = text.replace("\r\n", "\n").replace("\x00", "")
+    m = re.match(r"\s*#\s+(.+)\n", text)
+    if m:                                      # "# Titel" wird zum Seitentitel
+        return m.group(1).strip()[:200], text[m.end():].lstrip("\n")
+    return "", text
+
+
+@app.route("/anleitungen/buch/<int:bid>/seite/neu", methods=["GET", "POST"])
+@login_required
+def doc_page_new(bid):
+    book = doc_book_or_404(bid)
+    doc_need_edit(book)
+    return doc_page_form(book, None)
+
+
+@app.route("/anleitungen/seite/<int:pid>/bearbeiten", methods=["GET", "POST"])
+@login_required
+def doc_page_edit(pid):
+    page = doc_page_or_404(pid)
+    book = doc_book_or_404(page["book_id"])
+    doc_need_edit(book)
+    return doc_page_form(book, page)
+
+
+def doc_page_form(book, page):
+    books = doc_books_editable()          # verschieben nur in Bücher, die man selbst bearbeiten darf
+    chapters = q("SELECT * FROM doc_chapters ORDER BY sort, title COLLATE NOCASE")
+    cid = request.args.get("kapitel", type=int)
+    form = {"title": page["title"] if page else "", "body": page["body"] if page else "",
+            "tags": page["tags"] if page else "", "sort": page["sort"] if page else 0,
+            "place": (f"c:{page['chapter_id']}" if page and page["chapter_id"] else
+                      f"c:{cid}" if not page and cid else f"b:{book['id']}"),
+            "rev": page["rev"] if page else 0}
+    conflict = None
+    if request.method == "POST":
+        body = (request.form.get("body") or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
+        form.update(title=doc_text("title", 200), body=body[:DOC_BODY_MAX],
+                    tags=doc_tags(request.form.get("tags")), sort=doc_int(request.form.get("sort")),
+                    place=request.form.get("place", ""))
+        try:
+            up_title, up_body = doc_md_upload()
+        except ValueError as e:
+            flash(str(e), "error")
+            up_title = up_body = ""
+        else:
+            if up_body:
+                form["body"] = (form["body"] + "\n\n" + up_body).strip() if form["body"].strip() else up_body
+                form["title"] = form["title"] or up_title
+        new_bid, new_cid = doc_place(form["place"], books)
+        fresh = q("SELECT rev, updated_by FROM doc_pages WHERE id=?", (page["id"],), one=True) if page else None
+        if page and fresh and doc_int(request.form.get("rev"), -1) != fresh["rev"]:
+            who = q("SELECT name FROM users WHERE id=?", (fresh["updated_by"],), one=True) if fresh["updated_by"] else None
+            conflict = who["name"] if who else "jemand anderem"
+            form["rev"] = fresh["rev"]
+            flash("Die Seite wurde inzwischen geändert. Deine Fassung steht unten noch im Feld – "
+                  "bitte mit der aktuellen Seite vergleichen und dann erneut speichern.", "error")
+        elif not form["title"]:
+            flash("Bitte einen Titel eingeben.", "error")
+        elif not new_bid:
+            flash("Bitte ein Buch bzw. Kapitel auswählen.", "error")
+        else:
+            uid, now = current_user()["id"], doc_now()
+            if page:
+                # Version nur, wenn sich sichtbar etwas geändert hat (nicht bei reinem Speichern ohne Änderung)
+                if ((page["title"], page["tags"]) != (form["title"], form["tags"])
+                        or MD.render(page["body"])[0] != MD.render(form["body"])[0]):
+                    doc_add_revision(page)
+                ex("""UPDATE doc_pages SET book_id=?, chapter_id=?, title=?, body=?, tags=?, sort=?, updated=?, updated_by=?,
+                      rev=rev+1 WHERE id=?""", (new_bid, new_cid, form["title"], form["body"], form["tags"], form["sort"], now, uid,
+                                      page["id"]))
+                pid = page["id"]
+            else:
+                pid = ex("""INSERT INTO doc_pages (book_id, chapter_id, title, body, tags, sort, created, updated, updated_by)
+                            VALUES (?,?,?,?,?,?,?,?,?)""",
+                         (new_bid, new_cid, form["title"], form["body"], form["tags"], form["sort"], now, now, uid))
+            doc_touch_book(new_bid)
+            flash("Seite gespeichert.", "ok")
+            return redirect(url_for("doc_page", pid=pid, gespeichert=f"p{page['id']}" if page else f"neu-b{book['id']}"))
+    files = doc_files_of(page["id"]) if page else []
+    from markupsafe import Markup
+    return render_template("handbuch_edit.html", book=book, page=page, form=form, books=books, chapters=chapters,
+                           files=files, conflict=conflict, ed_html=Markup(MD.render(form["body"])[0]),
+                           draft_key=f"p{page['id']}" if page else f"neu-b{book['id']}", VIS=DOC_VIS)
+
+
+@app.route("/anleitungen/vorschau", methods=["POST"])
+@login_required
+def doc_preview():
+    if not doc_books_editable():
+        abort(403)
+    body = (request.form.get("body") or "")[:DOC_BODY_MAX]
+    return jsonify(html=MD.render(body)[0])
+
+
+@app.route("/anleitungen/seite/<int:pid>/loeschen", methods=["POST"])
+@login_required
+def doc_page_delete(pid):
+    page = doc_page_or_404(pid)
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    ex("DELETE FROM doc_pages WHERE id=?", (pid,))
+    doc_touch_book(page["book_id"])
+    flash(f"Seite „{page['title']}“ gelöscht.", "ok")
+    return redirect(url_for("doc_book", bid=page["book_id"]))
+
+
+# ---- Versionen
+@app.route("/anleitungen/seite/<int:pid>/versionen")
+@login_required
+def doc_revisions(pid):
+    page = doc_page_or_404(pid)
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    revs = q("""SELECT r.id, r.title, r.created, length(r.body) chars, u.name user_name FROM doc_revisions r
+                LEFT JOIN users u ON u.id=r.user_id WHERE r.page_id=? ORDER BY r.id DESC""", (pid,))
+    return render_template("handbuch_revisions.html", nav=doc_nav(doc_book_or_404(page["book_id"]), page), page=page,
+                           revs=revs, rev=None)
+
+
+@app.route("/anleitungen/version/<int:rid>")
+@login_required
+def doc_revision(rid):
+    rev = q("""SELECT r.*, u.name user_name FROM doc_revisions r LEFT JOIN users u ON u.id=r.user_id
+               WHERE r.id=?""", (rid,), one=True) or abort(404)
+    page = doc_page_or_404(rev["page_id"])
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    from markupsafe import Markup
+    return render_template("handbuch_revisions.html", nav=doc_nav(doc_book_or_404(page["book_id"]), page), page=page,
+                           revs=None, rev=rev, body=Markup(MD.render(rev["body"])[0]))
+
+
+@app.route("/anleitungen/version/<int:rid>/wiederherstellen", methods=["POST"])
+@login_required
+def doc_revision_restore(rid):
+    rev = q("SELECT * FROM doc_revisions WHERE id=?", (rid,), one=True) or abort(404)
+    page = doc_page_or_404(rev["page_id"])
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    title, body, tags = rev["title"], rev["body"], rev["tags"]
+    doc_add_revision(page)                      # aktuelle Fassung aufheben (kann die gewählte verdrängen: Werte oben gemerkt)
+    ex("UPDATE doc_pages SET title=?, body=?, tags=?, updated=?, updated_by=?, rev=rev+1 WHERE id=?",
+       (title, body, tags, doc_now(), current_user()["id"], page["id"]))
+    flash("Ältere Fassung wiederhergestellt. Die bisherige steht jetzt in den Versionen.", "ok")
+    return redirect(url_for("doc_page", pid=page["id"]))
+
+
+# ---- Dateien (Bilder, Anhänge) – Sandbox:
+# Bilder werden neu gespeichert (entfernt versteckte Inhalte), PDF und ZIP nur geprüft und unverändert abgelegt.
+# Alles liegt nur in der Datenbank, wird nie entpackt oder ausgeführt und nur als Download ausgeliefert.
+def doc_check_zip(data):
+    """ZIP prüfen, ohne zu entpacken. Gibt das Inhaltsverzeichnis zurück oder wirft ValueError."""
+    import zipfile
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+        infos = zf.infolist()
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, ValueError, NotImplementedError):
+        raise ValueError("Die ZIP-Datei ist beschädigt oder kein ZIP.")
+    if len(infos) > DOC_ZIP_MAX_FILES:
+        raise ValueError(f"Die ZIP-Datei enthält zu viele Dateien (höchstens {DOC_ZIP_MAX_FILES}).")
+    total, entries = 0, []
+    for i in infos:
+        name = i.filename.replace("\\", "/")
+        parts = name.split("/")
+        if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in parts or any(ord(c) < 32 for c in name):
+            raise ValueError("Die ZIP-Datei enthält ungültige Pfade.")
+        if (i.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError("Die ZIP-Datei enthält Verknüpfungen (Symlinks). Bitte ohne packen.")
+        total += i.file_size
+        if total > DOC_ZIP_MAX_UNPACKED or (i.compress_size and i.file_size / i.compress_size > DOC_ZIP_MAX_RATIO
+                                            and i.file_size > 10 * 1024 * 1024):
+            raise ValueError("Die ZIP-Datei ist entpackt zu groß.")
+        if not name.endswith("/"):
+            entries.append([name[:200], i.file_size])
+    return {"files": entries[:300], "count": len(entries), "total": total}
+
+
+def doc_store_file(page, f):
+    """Hochgeladene Datei prüfen und speichern -> (Zeile als dict) oder ValueError."""
+    name = re.sub(r"[^\w.\- ]", "_", os.path.basename((f.filename or "").replace("\\", "/")))[:120].strip(" .") or "datei"
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    data = f.read()
+    info = ""
+    if not data:
+        raise ValueError("Die Datei ist leer.")
+    if ext in DOC_IMG_TYPES:
+        from PIL import Image, ImageOps
+        try:                                    # neu speichern: entfernt Metadaten und versteckte Inhalte
+            img = Image.open(io.BytesIO(data), formats=["JPEG", "PNG", "WEBP", "GIF"])
+            if img.width * img.height > 40_000_000:
+                raise ValueError("zu groß")
+            img = ImageOps.exif_transpose(img)
+            img.thumbnail((DOC_IMG_MAX_SIDE, DOC_IMG_MAX_SIDE))
+            buf = io.BytesIO()
+            if img.mode in ("RGBA", "LA", "P"):
+                img.convert("RGBA").save(buf, "PNG")
+                mime, ext = "image/png", "png"
+            else:
+                img.convert("RGB").save(buf, "JPEG", quality=85)
+                mime, ext = "image/jpeg", "jpg"
+        except Exception:
+            raise ValueError("Das Bild konnte nicht gelesen werden. Bitte ein PNG oder JPG nehmen.")
+        data, kind = buf.getvalue(), "bild"
+        name = name.rsplit(".", 1)[0] + "." + ext
+    elif ext == "pdf":
+        if not data.startswith(b"%PDF-"):
+            raise ValueError("Die Datei ist kein gültiges PDF.")
+        mime, kind = "application/pdf", "pdf"
+    elif ext == "zip":
+        info = json.dumps(doc_check_zip(data), ensure_ascii=False)
+        mime, kind = "application/zip", "zip"
+    else:
+        raise ValueError("Bilder (PNG, JPG, WEBP, GIF), PDF und ZIP sind erlaubt. "
+                         "Konfigurationen und andere Dateien bitte als ZIP packen.")
+    fid = ex("""INSERT INTO doc_files (page_id, name, mime, size, data, created, user_id, kind, info)
+                VALUES (?,?,?,?,?,?,?,?,?)""", (page["id"], name, mime, len(data), data, doc_now(), current_user()["id"], kind, info))
+    return {"id": fid, "name": name, "kind": kind, "size": len(data), "image": kind == "bild",
+            "url": f"{MD.FILE_PREFIX}{fid}" if kind == "bild" else f"{MD.FILE_PREFIX}{fid}/{name}"}
+
+
+@app.route("/anleitungen/seite/<int:pid>/datei", methods=["POST"])
+@login_required
+def doc_file_upload(pid):
+    page = doc_page_or_404(pid)
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    as_json = request.headers.get("X-Requested-With") == "fetch"     # aus dem Editor
+    f = request.files.get("datei")
+    try:
+        if not f or not f.filename:
+            raise ValueError("Bitte eine Datei auswählen.")
+        row = doc_store_file(page, f)
+    except ValueError as e:
+        if as_json:
+            return jsonify(error=str(e)), 400
+        flash(str(e), "error")
+        return redirect(url_for("doc_page_edit", pid=pid))
+    if as_json:
+        return jsonify(row)
+    flash(f"„{row['name']}“ gespeichert.", "ok")
+    return redirect(url_for("doc_page_edit", pid=pid))
+
+
+@app.route("/anleitungen/datei/<int:fid>")
+@app.route("/anleitungen/datei/<int:fid>/<path:_name>")
+@login_required
+def doc_file(fid, _name=None):
+    f = q("SELECT * FROM doc_files WHERE id=?", (fid,), one=True) or abort(404)
+    doc_page_or_404(f["page_id"])               # Datei nur, wenn die Seite lesbar ist
+    from urllib.parse import quote
+    inline = f["kind"] == "bild"
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]", "_", f["name"]) or "datei"
+    resp = app.response_class(f["data"], mimetype=f["mime"])
+    resp.headers["Content-Disposition"] = (f"{'inline' if inline else 'attachment'}; filename=\"{ascii_name}\"; "
+                                           f"filename*=UTF-8''{quote(f['name'])}")
+    # Sandbox: die Datei darf im Browser nichts ausführen und nichts nachladen
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+    resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    return resp
+
+
+@app.route("/anleitungen/datei/<int:fid>/loeschen", methods=["POST"])
+@login_required
+def doc_file_delete(fid):
+    f = q("SELECT id, page_id, name FROM doc_files WHERE id=?", (fid,), one=True) or abort(404)
+    page = doc_page_or_404(f["page_id"])
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    ex("DELETE FROM doc_files WHERE id=?", (fid,))
+    if request.headers.get("X-Requested-With") == "fetch":
+        return jsonify(ok=True)
+    flash(f"„{f['name']}“ gelöscht.", "ok")
+    return redirect(url_for("doc_page_edit", pid=f["page_id"]))
 
 
 @app.route("/avatar/<int:uid>")

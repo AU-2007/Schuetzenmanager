@@ -31,6 +31,7 @@ Sie kostet nichts, und die Daten bleiben bei euch.
 - Statistik: Schnitt, Bestwert und Verlauf je Schütze, dazu eine Saisonauswertung zum Drucken oder für Excel
 - Benachrichtigungen: Jeder wählt selbst Push aufs Handy oder E-Mail. Dazu ein Kalender-Abo für Google, Samsung, Apple und Outlook
 - Sicherheit: Rollen, Passkeys oder Authenticator-App, Schutz gegen die üblichen Angriffe
+- Handbuch: Anleitungen als Bücher mit Kapiteln und Seiten, Suche, Bildern und PDFs, Sichtbarkeit je Rolle (z. B. Netzwerk, Meyton, DISAG)
 - Wartung: Updates, Sicherungen und Zurückrollen per Knopf in der App
 
 ## Inhalt

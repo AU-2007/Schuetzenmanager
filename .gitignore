@@ -13,3 +13,4 @@ Caddyfile.local
 .Caddyfile.local.neu
 .env.neu
 caddy-certs/
+*.sqlite

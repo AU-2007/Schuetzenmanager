@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div class="doc-layout">
+  <aside class="doc-aside">
+    <form class="doc-search" method="get" action="{{ url_for('doc_search') }}" role="search">
+      {{ ico('search') }}
+      <input type="search" name="q" value="{{ q or '' }}" placeholder="Anleitungen durchsuchen" aria-label="Anleitungen durchsuchen" maxlength="100">
+    </form>
+    <details class="doc-side card" open id="doc-side">
+      <summary>Inhalt</summary>
+      <nav aria-label="Anleitungen">
+        <a class="doc-nav-item {{ 'on' if request.endpoint == 'help_page' }}" href="{{ url_for('help_page') }}">{{ ico('book') }}<span>Übersicht</span></a>
+        <a class="doc-nav-item {{ 'on' if request.endpoint == 'help_app' }}" href="{{ url_for('help_app') }}">{{ ico('phone') }}<span>App-Anleitung</span></a>
+        <div class="doc-nav-sep">Bücher</div>
+        {% for b in nav.books %}
+          {% set cur = nav.book and nav.book.id == b.id %}
+          <a class="doc-nav-item {{ 'on' if cur and not nav.page }}" href="{{ url_for('doc_book', bid=b.id) }}">{{ ico('book') }}<span>{{ b.title }}</span>{% if b.visible != 'alle' %}{{ ico('lock', 'Eingeschränkt sichtbar') }}{% endif %}</a>
+          {% if cur %}
+          <div class="doc-nav-tree">
+            {% macro pg(p) %}{% set on = nav.page and nav.page.id == p.id %}<a class="doc-nav-page {{ 'on' if on }}" href="{{ url_for('doc_page', pid=p.id) }}">{{ p.title }}</a>
+              {% if on and nav.toc|length > 1 %}<div class="doc-nav-toc">{% for level, label, anchor in nav.toc %}<a class="lvl{{ level }}" href="#{{ anchor }}">{{ label }}</a>{% endfor %}</div>{% endif %}{% endmacro %}
+            {% for p in nav.loose %}{{ pg(p) }}{% endfor %}
+            {% for c, pages in nav.tree %}
+              <div class="doc-nav-chapter">{{ ico('folder') }}<span>{{ c.title }}</span></div>
+              <div class="doc-nav-sub">{% for p in pages %}{{ pg(p) }}{% endfor %}{% if not pages %}<span class="doc-nav-empty">leer</span>{% endif %}</div>
+            {% endfor %}
+            {% if not nav.loose and not nav.tree %}<span class="doc-nav-empty">noch keine Seiten</span>{% endif %}
+          </div>
+          {% endif %}
+        {% else %}
+          <span class="doc-nav-empty">Keine Bücher freigegeben</span>
+        {% endfor %}
+      </nav>
+      {% if me.role == 'admin' %}<a class="btn small-btn doc-side-new" href="{{ url_for('doc_book_new') }}">{{ ico('plus') }} Neues Buch</a>{% endif %}
+    </details>
+  </aside>
+  <article class="doc-main">{% block doc %}{% endblock %}</article>
+</div>
+<script>
+  // Am Handy und schmalen Tablet startet die Seitenleiste zugeklappt
+  if (window.matchMedia('(max-width: 860px)').matches) { var s = document.getElementById('doc-side'); if (s) s.removeAttribute('open'); }
+</script>
+{% endblock %}

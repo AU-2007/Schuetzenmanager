@@ -1,0 +1,82 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}{{ 'Buch bearbeiten' if book else 'Neues Buch' }} · Anleitungen{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a>{% if book %} / <a href="{{ url_for('doc_book', bid=book.id) }}">{{ book.title }}</a>{% endif %}</nav>
+<h1>{{ 'Buch & Zugriff' if book else 'Neues Buch' }}</h1>
+<form method="post" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="card stack">
+    <h2 class="doc-card-title">{{ ico('book') }}Buch</h2>
+    <label>Titel <input name="title" value="{{ request.form.get('title') or (book.title if book else '') }}" maxlength="120" required placeholder="z. B. Netzwerk & IT, Meyton, DISAG"></label>
+    <label>Beschreibung <span class="muted small">(optional)</span>
+      <textarea name="description" rows="2" maxlength="1000">{{ request.form.get('description') or (book.description if book else '') }}</textarea></label>
+    <label>Position <input name="sort" type="number" value="{{ request.form.get('sort') or (book.sort if book else 0) }}" style="max-width:140px" title="Kleiner = weiter oben"></label>
+  </section>
+
+  <section class="card stack">
+    <h2 class="doc-card-title">{{ ico('lock') }}Wer darf lesen?</h2>
+    {% set cur = request.form.get('visible') or (book.visible if book else 'admin') %}
+    {% for k, label in VIS.items() %}
+    <label class="choice-line"><input type="radio" name="visible" value="{{ k }}" {{ 'checked' if cur == k }}>
+      <span><b>{{ label }}</b><br><span class="muted small">{{ {'alle': 'Jedes angemeldete Mitglied kann das Buch lesen.',
+        'leitung': 'Mannschaftsführer, Trainer und Admins lesen; dazu die unten freigegebenen Personen.',
+        'admin': 'Nur Admins und die unten freigegebenen Personen. Richtig für Netzwerk, Kameras und Zugänge.'}[k] }}</span></span></label>
+    {% endfor %}
+  </section>
+
+  <section class="card stack">
+    <div class="doc-card-row">
+      <h2 class="doc-card-title">{{ ico('share') }}Freigaben für einzelne Personen</h2>
+      <input type="search" id="acc-filter" placeholder="Person suchen" aria-label="Person suchen" class="doc-acc-filter">
+    </div>
+    <p class="muted small" style="margin:0">Admins dürfen immer alles. Hier legst du fest, wer zusätzlich lesen oder auch Seiten anlegen und bearbeiten darf.
+      Bücher anlegen, löschen und Freigaben ändern bleibt Admins vorbehalten.</p>
+    {% if people %}
+    <div class="doc-acc" id="acc-list">
+      {% for u in people %}
+      {% set lvl = access.get(u.id, '') %}
+      <div class="doc-acc-row" data-name="{{ (u.name ~ ' ' ~ u.username)|lower }}">
+        <span><b>{{ u.name }}</b> <span class="muted small">{{ ROLES[u.role] }}</span></span>
+        <div class="toggle doc-acc-choice" role="radiogroup" aria-label="Zugriff für {{ u.name }}">
+          <label class="{{ 'on' if lvl == '' }}"><input type="radio" name="acc_{{ u.id }}" value="" {{ 'checked' if lvl == '' }}>Kein</label>
+          <label class="{{ 'on' if lvl == 'lesen' }}"><input type="radio" name="acc_{{ u.id }}" value="lesen" {{ 'checked' if lvl == 'lesen' }}>Lesen</label>
+          <label class="{{ 'on' if lvl == 'bearbeiten' }}"><input type="radio" name="acc_{{ u.id }}" value="bearbeiten" {{ 'checked' if lvl == 'bearbeiten' }}>Bearbeiten</label>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted">Es gibt noch keine weiteren Benutzer.</p>{% endif %}
+  </section>
+
+  <div class="inline wrap">
+    <button class="btn primary">Speichern</button>
+    <a class="btn" href="{{ url_for('doc_book', bid=book.id) if book else url_for('help_page') }}">Abbrechen</a>
+  </div>
+</form>
+
+{% if book %}
+<form method="post" action="{{ url_for('doc_book_delete', bid=book.id) }}" class="card stack danger-zone">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 class="doc-card-title">{{ ico('trash') }}Buch löschen</h2>
+  <p class="muted small" style="margin:0">Löscht das Buch mit allen Kapiteln, Seiten, Bildern, Anhängen und Versionen. Rückgängig nur über eine Sicherung.</p>
+  <div class="inline-form" style="margin:0">
+    <input name="confirm" placeholder="Zum Löschen LÖSCHEN eintippen" autocomplete="off" aria-label="Löschen bestätigen">
+    <button class="btn danger">Buch löschen</button>
+  </div>
+</form>
+{% endif %}
+<script>
+(function () {
+  var f = document.getElementById('acc-filter'), rows = document.querySelectorAll('.doc-acc-row');
+  if (f) f.addEventListener('input', function () {
+    var v = f.value.trim().toLowerCase();
+    rows.forEach(function (r) { r.hidden = v && r.dataset.name.indexOf(v) < 0; });
+  });
+  document.querySelectorAll('.doc-acc-choice').forEach(function (g) {
+    g.addEventListener('change', function () {
+      g.querySelectorAll('label').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+    });
+  });
+})();
+</script>
+{% endblock %}

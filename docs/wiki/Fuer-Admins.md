@@ -66,6 +66,44 @@ Benachrichtigungen wählen.
 Browser-Tab und auf dem Handy-Startbildschirm. Gespeichert wird es nur auf eurem Server unter `data/logo/` und damit auch
 in den Sicherungen. *Neutrales Logo verwenden* stellt das Standard-Logo wieder her.
 
+## Handbuch (Anleitungen)
+
+Unter *Profil → Anleitungen* gibt es eine Bibliothek: **Bücher** mit **Kapiteln** und **Seiten**, z. B. „Netzwerk & IT“,
+„Meyton“, „DISAG“ oder „Videoüberwachung“. Die eingebaute App-Anleitung steht immer mit dabei.
+
+**Eure Anleitungen bleiben bei euch.** Bücher, Seiten, Bilder und Anhänge liegen nur in eurer Datenbank (`data/`).
+Sie sind nicht im Repository und nicht im Docker-Image. Wer die App neu installiert, bekommt nur die App-Anleitung.
+
+**Wer darf was?**
+
+| | Lesen | Seiten und Kapitel bearbeiten | Buch anlegen, löschen, Freigaben ändern |
+|---|---|---|---|
+| Admins | alle Bücher | alle Bücher | ja |
+| Freigabe „Bearbeiten“ | dieses Buch | dieses Buch | nein |
+| Freigabe „Lesen“ | dieses Buch | nein | nein |
+| alle anderen | je nach Einstellung des Buchs | nein | nein |
+
+Je Buch wählt ihr unter *Buch & Zugriff*, wer es grundsätzlich lesen darf (*Alle Mitglieder*, *Mannschaftsführer,
+Trainer und Admins* oder *Nur Admins und freigegebene Personen*), und gebt einzelnen Personen *Lesen* oder *Bearbeiten*.
+Neue Bücher sind zuerst nur für Admins sichtbar. Nicht freigegebene Bücher erscheinen weder in der Liste noch in der Suche.
+
+**Schreiben wie in Word:** Symbolleiste mit Überschriften, Fett/Kursiv, Listen, Checklisten, Hinweis-Kasten, Tabellen
+(Zeilen und Spalten hinzufügen oder löschen), Links und Bildern. Text aus Word oder Webseiten lässt sich einfügen; die
+Formatierung wird dabei bereinigt. Wer mag, schaltet auf *Textmodus* (Markdown). Nicht gespeicherter Text bleibt im
+Browser erhalten (z. B. bei abgelaufener Anmeldung) und wird beim nächsten Öffnen zum Wiederherstellen angeboten.
+
+**Bilder und Anhänge (Sandbox):**
+- Bilder (PNG, JPG, WEBP, GIF) werden beim Hochladen neu gespeichert und verkleinert; versteckte Inhalte fallen weg.
+- Anhänge nur als **PDF** oder **ZIP**. Konfigurationen, Skripte und alles andere bitte als ZIP packen.
+- ZIPs werden geprüft (keine Pfade wie `../`, keine Verknüpfungen, keine ZIP-Bomben), aber **nie entpackt**.
+- Alles liegt nur in der Datenbank, nie als Datei auf dem Server, und wird nur als Download ausgeliefert; der Browser
+  darf darin nichts ausführen. Bis 10 MB je Datei; alles ist in jeder Sicherung enthalten.
+
+**Versionen:** Jedes Speichern mit Änderungen hebt die vorherige Fassung auf, höchstens 3 zurück; ansehen und
+wiederherstellen per Knopf. Speichern zwei Personen gleichzeitig, wird das erkannt und nichts überschrieben.
+
+Passwörter gehören nicht ins Handbuch, sondern in einen Passwort-Tresor.
+
 ## Zwei-Faktor-Anmeldung
 
 Für Admins ist ein zweiter Faktor Pflicht. Ohne ihn leitet die App auf die Seite *Sicherheit & Anmeldung* um. Den

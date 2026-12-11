@@ -1,7 +1,8 @@
-{% extends "base.html" %}
+{% extends "handbuch_layout.html" %}
 {% block title %}Anleitungen{% endblock %}
-{% block content %}
-<h1>Anleitungen</h1>
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+<h1>App-Anleitung</h1>
 <p class="muted" style="margin-top:-6px">Kurz erklärt, Schritt für Schritt. Du siehst die Themen, die zu deiner Rolle ({{ ROLES[me.role] }}) passen.</p>
 
 <nav class="help-toc">

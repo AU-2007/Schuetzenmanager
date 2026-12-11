@@ -1,0 +1,61 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}{{ book.title }} · Anleitungen{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+<div class="doc-page-head">
+  <h1>{{ book.title }}</h1>
+  <div class="doc-actions">
+    {% if can_edit %}<a class="btn primary small-btn" href="{{ url_for('doc_page_new', bid=book.id) }}">{{ ico('plus') }} Seite</a>{% endif %}
+    {% if me.role == 'admin' %}<a class="btn small-btn" href="{{ url_for('doc_book_edit', bid=book.id) }}">{{ ico('settings') }} Buch &amp; Zugriff</a>{% endif %}
+  </div>
+</div>
+<p class="doc-meta small muted">
+  {% if book.visible != 'alle' %}<span class="doc-badge">{{ ico('lock') }}{{ VIS[book.visible] }}</span>{% else %}<span class="doc-badge">{{ ico('share') }}Alle Mitglieder</span>{% endif %}
+  {% if can_edit and me.role != 'admin' %}<span class="doc-badge ok">{{ ico('edit') }}Du darfst bearbeiten</span>{% endif %}
+</p>
+{% if book.description %}<p class="note">{{ book.description }}</p>{% endif %}
+
+{% macro page_rows(pages) %}
+  {% for p in pages %}
+  <a class="row-link doc-row" href="{{ url_for('doc_page', pid=p.id) }}">{{ ico('page') }}<span class="doc-row-main">{{ p.title }}
+    {% for t in p.tags|doc_taglist %}<span class="chip doc-tag">{{ t }}</span>{% endfor %}</span>
+    <span class="muted small nowrap">{{ p.updated[:10]|datum }}</span></a>
+  {% endfor %}
+{% endmacro %}
+
+{% if loose %}<div class="card flush">{{ page_rows(loose) }}</div>{% endif %}
+
+{% for c, pages in tree %}
+<section class="doc-chapter">
+  <div class="doc-chapter-head">
+    <h2>{{ ico('folder') }}{{ c.title }}</h2>
+    {% if can_edit %}<a class="small" href="{{ url_for('doc_page_new', bid=book.id, kapitel=c.id) }}">{{ ico('plus') }} Seite</a>{% endif %}
+  </div>
+  {% if pages %}<div class="card flush">{{ page_rows(pages) }}</div>{% else %}<p class="muted small">Noch keine Seiten in diesem Kapitel.</p>{% endif %}
+  {% if can_edit %}
+  <details class="doc-admin small">
+    <summary>Kapitel umbenennen oder löschen</summary>
+    <form method="post" action="{{ url_for('doc_chapter_edit', cid=c.id) }}" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="title" value="{{ c.title }}" maxlength="120" required aria-label="Kapitelname">
+      <input name="sort" type="number" value="{{ c.sort }}" style="max-width:90px" aria-label="Position" title="Position (kleiner = weiter oben)">
+      <button class="btn small-btn">Speichern</button>
+    </form>
+    <form method="post" action="{{ url_for('doc_chapter_delete', cid=c.id) }}" onsubmit="return confirm('Kapitel löschen? Die Seiten bleiben im Buch erhalten.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="linkbtn small">Kapitel löschen</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if not loose and not tree %}<div class="card doc-empty"><p class="muted">Dieses Buch ist noch leer.</p>{% if can_edit %}<a class="btn primary small-btn" href="{{ url_for('doc_page_new', bid=book.id) }}">{{ ico('plus') }} Erste Seite anlegen</a>{% endif %}</div>{% endif %}
+
+{% if can_edit %}
+<form method="post" action="{{ url_for('doc_chapter_new', bid=book.id) }}" class="inline-form doc-actions doc-new-chapter">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="title" placeholder="Neues Kapitel, z. B. Störungen" maxlength="120" required aria-label="Neues Kapitel">
+  <button class="btn">{{ ico('folder') }} Kapitel anlegen</button>
+</form>
+{% endif %}
+{% endblock %}

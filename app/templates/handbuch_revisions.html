@@ -1,0 +1,29 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}Versionen · {{ page.title }}{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('doc_book', bid=page.book_id) }}">{{ page.book_title }}</a> / <a href="{{ url_for('doc_page', pid=page.id) }}">{{ page.title }}</a></nav>
+{% if rev %}
+  <div class="doc-page-head">
+    <h1>Fassung vom {{ rev.created[:10]|datum }}, {{ rev.created[11:16] }} Uhr</h1>
+    <form method="post" action="{{ url_for('doc_revision_restore', rid=rev.id) }}" onsubmit="return confirm('Diese Fassung wiederherstellen? Die jetzige wird als Version aufgehoben.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary small-btn">{{ ico('history') }} Diese Fassung wiederherstellen</button></form>
+  </div>
+  <p class="muted small doc-meta">Titel damals: <b>{{ rev.title }}</b>{% if rev.user_name %} · gespeichert von {{ rev.user_name }}{% endif %} · <a href="{{ url_for('doc_revisions', pid=page.id) }}">alle Versionen</a></p>
+  <div class="card md doc-paper doc-old">{{ body }}</div>
+{% else %}
+  <h1>{{ ico('history') }} Versionen</h1>
+  <p class="muted">Bei jedem Speichern wird die vorherige Fassung aufgehoben. Es bleiben die letzten 3, die älteste fällt dann weg.</p>
+  <div class="card flush">
+    <div class="row-link doc-rev-now"><span style="flex:1"><b>Jetzt</b> · {{ page.updated[:10]|datum }}, {{ page.updated[11:16] }} Uhr{% if page.updated_by_name %} · {{ page.updated_by_name }}{% endif %}</span><span class="pill">aktuell</span></div>
+    {% for r in revs %}
+    <div class="row-link">
+      <span style="flex:1">{{ loop.index }} zurück · {{ r.created[:10]|datum }}, {{ r.created[11:16] }} Uhr{% if r.user_name %} · {{ r.user_name }}{% endif %}{% if r.title != page.title %} · <span class="muted">„{{ r.title }}“</span>{% endif %}</span>
+      <a class="btn small-btn" href="{{ url_for('doc_revision', rid=r.id) }}">Ansehen</a>
+      <form method="post" action="{{ url_for('doc_revision_restore', rid=r.id) }}" onsubmit="return confirm('Diese Fassung wiederherstellen? Die jetzige wird als Version aufgehoben.')">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small-btn">Wiederherstellen</button></form>
+    </div>
+    {% endfor %}
+  </div>
+  {% if not revs %}<p class="muted">Noch keine früheren Fassungen.</p>{% endif %}
+{% endif %}
+{% endblock %}

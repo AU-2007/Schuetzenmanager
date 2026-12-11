@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ form.title or ('Neue Seite' if not page else 'Seite') }} bearbeiten · {{ book.title }}{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% macro tb(cmd, icon, title, state='', text='', letter='') %}<button type="button" class="ed-btn{{ ' has-lbl' if text }}" data-cmd="{{ cmd }}" title="{{ title }}" aria-label="{{ title }}"{% if state %} data-state="{{ state }}" aria-pressed="false"{% endif %}>{% if letter %}<span class="ed-letter ed-{{ cmd }}">{{ letter }}</span>{% else %}{{ ico(icon) }}{% endif %}{% if text %}<span class="ed-lbl">{{ text }}</span>{% endif %}</button>{% endmacro %}
+
+<div class="ed-layout">
+<form method="post" enctype="multipart/form-data" id="doc-form" class="ed-form"
+      data-upload="{{ url_for('doc_file_upload', pid=page.id) if page else '' }}" data-preview="{{ url_for('doc_preview') }}" data-delete="{{ url_for('doc_file_delete', fid=0) }}" data-key="{{ draft_key }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="rev" value="{{ form.rev }}">
+
+  <div class="ed-head">
+    <nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('doc_book', bid=book.id) }}">{{ book.title }}</a>{% if page %} / <a href="{{ url_for('doc_page', pid=page.id) }}">{{ page.title }}</a>{% endif %}</nav>
+    <div class="ed-head-row">
+      <input class="ed-title" name="title" value="{{ form.title }}" maxlength="200" placeholder="Titel der Seite" aria-label="Titel" {{ 'autofocus' if not page }}>
+      <div class="ed-head-actions">
+        <span id="ed-status" class="ed-status small muted" role="status" aria-live="polite"></span>
+        <a class="btn" href="{{ url_for('doc_page', pid=page.id) if page else url_for('doc_book', bid=book.id) }}">Abbrechen</a>
+        <button class="btn primary" title="Speichern (Strg+S)">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  {% if conflict %}<div class="flash error">Diese Seite hat inzwischen {{ conflict }} gespeichert. Dein Text ist unten noch da.
+    <a href="{{ url_for('doc_page', pid=page.id) }}" target="_blank" rel="noopener">Aktuelle Fassung in neuem Tab ansehen</a>, vergleichen und dann erneut speichern.</div>{% endif %}
+  <div class="flash info" id="ed-draft" hidden>Hier gibt es eine nicht gespeicherte Fassung vom <span data-when></span>.
+    <button type="button" class="btn small-btn primary" data-restore>Wiederherstellen</button>
+    <button type="button" class="btn small-btn" data-discard>Verwerfen</button></div>
+
+  <div class="ed-toolbar" id="ed-toolbar" role="toolbar" aria-label="Formatierung">
+    <div class="ed-group">{{ tb('undo', 'undo', 'Rückgängig (Strg+Z)') }}{{ tb('redo', 'redo', 'Wiederholen (Strg+Y)') }}</div>
+    <div class="ed-group">
+      <select id="ed-block" class="ed-select" aria-label="Absatzformat" title="Absatzformat">
+        <option value="P">Normaler Text</option>
+        <option value="H2">Überschrift 1</option>
+        <option value="H3">Überschrift 2</option>
+        <option value="H4">Überschrift 3</option>
+      </select>
+    </div>
+    <div class="ed-group">{{ tb('bold', '', 'Fett (Strg+B)', 'bold', letter='F') }}{{ tb('italic', '', 'Kursiv (Strg+I)', 'italic', letter='K') }}{{ tb('strike', '', 'Durchgestrichen', 'strikeThrough', letter='S') }}{{ tb('code', 'code', 'Technischer Text, z. B. IP-Adresse oder Befehl') }}</div>
+    <div class="ed-group">{{ tb('ul', 'list', 'Aufzählung', 'insertUnorderedList') }}{{ tb('ol', 'numlist', 'Nummerierte Liste', 'insertOrderedList') }}{{ tb('task', 'checklist', 'Checkliste') }}{{ tb('outdent', 'outdent', 'Ausrücken') }}{{ tb('indent', 'indent', 'Einrücken') }}</div>
+    <div class="ed-group">{{ tb('quote', 'alert', 'Hinweis-Kasten', text='Hinweis') }}{{ tb('table', 'table', 'Tabelle einfügen', text='Tabelle') }}{{ tb('link', 'link', 'Link (Strg+K)', text='Link') }}{{ tb('file', 'image', 'Bild einfügen (auch mit Strg+V oder Hineinziehen)', text='Bild') }}{{ tb('hr', 'minus', 'Trennlinie') }}</div>
+    <div class="ed-group">{{ tb('clear', 'eraser', 'Formatierung entfernen') }}</div>
+    <div class="ed-group ed-right">{{ tb('source', 'text', 'Text mit Formatierungszeichen bearbeiten (für Fortgeschrittene)', text='Textmodus') }}</div>
+  </div>
+  <div class="ed-table-tools" id="ed-table-tools" hidden>
+    {{ ico('table') }}<span class="small">Tabelle</span>
+    <button type="button" class="btn small-btn" data-cmd="rowAdd">Zeile +</button>
+    <button type="button" class="btn small-btn" data-cmd="colAdd">Spalte +</button>
+    <button type="button" class="btn small-btn" data-cmd="rowDel">Zeile −</button>
+    <button type="button" class="btn small-btn" data-cmd="colDel">Spalte −</button>
+    <button type="button" class="btn small-btn danger" data-cmd="tableDel">Tabelle löschen</button>
+  </div>
+  <input type="file" id="ed-file" accept=".png,.jpg,.jpeg,.webp,.gif,image/*" multiple hidden>
+
+  <div id="ed" class="ed-paper md" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Text der Seite">{{ ed_html }}</div>
+  <textarea id="doc-body" name="body" class="ed-source" hidden spellcheck="false" aria-label="Text mit Formatierungszeichen">{{ form.body }}</textarea>
+  <noscript><p class="flash error">Für den Editor muss JavaScript eingeschaltet sein.</p></noscript>
+</form>
+
+{# Seitenleiste außerhalb des Formulars (eigene Formulare zum Löschen); ihre Felder gehören per form="doc-form" dazu #}
+<aside class="ed-side">
+  <section class="card">
+    <h2>{{ ico('settings') }}Einstellungen</h2>
+    <div class="stack">
+      <label>Buch / Kapitel
+        <select name="place" form="doc-form">
+          {% for b in books %}
+          <optgroup label="{{ b.title }}">
+            <option value="b:{{ b.id }}" {{ 'selected' if form.place == 'b:' ~ b.id }}>{{ b.title }} (ohne Kapitel)</option>
+            {% for c in chapters if c.book_id == b.id %}<option value="c:{{ c.id }}" {{ 'selected' if form.place == 'c:' ~ c.id }}>Kapitel: {{ c.title }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Stichwörter <span class="muted small">für die Suche, mit Komma</span>
+        <input name="tags" form="doc-form" value="{{ form.tags }}" maxlength="400" placeholder="z. B. VLAN, UniFi, Störung"></label>
+      <label>Position <input name="sort" form="doc-form" type="number" value="{{ form.sort }}" title="Kleiner = weiter oben, gleiche Zahl = nach Titel"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>{{ ico('clip') }}Anhänge</h2>
+    {% if page %}
+    <p class="muted small">PDF-Handbücher oder Konfigurationen. Alles außer PDF und Bildern bitte als <b>ZIP</b> packen.</p>
+    <ul class="ed-files" id="ed-files">
+      {% for f in files %}<li data-id="{{ f.id }}" data-url="{{ url_for('doc_file', fid=f.id, _name=f.name) }}" data-name="{{ f.name }}" data-kind="{{ f.kind }}">
+        {{ ico('image' if f.kind == 'bild' else f.kind) }}<a href="{{ url_for('doc_file', fid=f.id, _name=f.name) }}" target="_blank" rel="noopener">{{ f.name }}</a>
+        <span class="ed-file-acts"><button type="button" class="linkbtn accent small" data-insert>einfügen</button><button type="button" class="linkbtn small" data-delete>löschen</button></span></li>{% endfor %}
+    </ul>
+    <p class="muted small" id="ed-files-empty" {{ 'hidden' if files }}>Noch keine Anhänge.</p>
+    <label class="btn small-btn ed-attach-btn">{{ ico('plus') }} Anhang hinzufügen<input type="file" id="ed-attach" accept=".zip,.pdf,application/zip,application/pdf,image/*" multiple hidden></label>
+    <p class="muted small ed-sandbox">{{ ico('shield') }}ZIPs werden geprüft, nie entpackt oder ausgeführt und nur als Download angeboten.</p>
+    {% else %}
+    <p class="muted small">Bilder und Anhänge gehen, sobald die Seite einmal gespeichert ist.</p>
+    {% endif %}
+  </section>
+
+  <details class="card">
+    <summary>Text aus Datei übernehmen</summary>
+    <p class="muted small">Eine .md- oder .txt-Datei, z. B. ein Markdown-Export. Der Inhalt wird beim Speichern angehängt.</p>
+    <input type="file" name="mdfile" form="doc-form" accept=".md,.markdown,.txt,text/markdown,text/plain">
+  </details>
+
+  {% if page %}
+  <section class="card">
+    <h2>{{ ico('history') }}Versionen</h2>
+    <p class="muted small">Beim Speichern wird die vorherige Fassung aufgehoben, höchstens die letzten 3.</p>
+    <a href="{{ url_for('doc_revisions', pid=page.id) }}">Frühere Fassungen ansehen</a>
+  </section>
+  <form method="post" action="{{ url_for('doc_page_delete', pid=page.id) }}" class="ed-delete" onsubmit="return confirm('Diese Seite mit allen Bildern, PDFs und Versionen löschen?')">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="linkbtn small">{{ ico('trash') }} Seite löschen</button>
+  </form>
+  {% endif %}
+</aside>
+</div>
+<script src="{{ url_for('static', filename='js/handbuch-editor.js') }}"></script>
+{% endblock %}

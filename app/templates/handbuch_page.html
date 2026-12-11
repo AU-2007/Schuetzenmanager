@@ -1,0 +1,49 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}{{ page.title }} · {{ book.title }}{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('doc_book', bid=book.id) }}">{{ book.title }}</a>{% if page.chapter_title %} / {{ page.chapter_title }}{% endif %}</nav>
+<div class="doc-page-head">
+  <h1>{{ page.title }}</h1>
+  <div class="doc-actions">
+    <button type="button" class="btn small-btn" onclick="window.print()">{{ ico('print') }} Drucken</button>
+    {% if can_edit %}<a class="btn primary small-btn" href="{{ url_for('doc_page_edit', pid=page.id) }}">{{ ico('edit') }} Bearbeiten</a>{% endif %}
+  </div>
+</div>
+<p class="muted small doc-meta">
+  <span>Stand {{ page.updated[:10]|datum }}{% if page.updated_by_name %} · {{ page.updated_by_name }}{% endif %}</span>
+  {% if can_edit and revs %}<a class="doc-badge" href="{{ url_for('doc_revisions', pid=page.id) }}">{{ ico('history') }}Versionen ({{ revs }})</a>{% endif %}
+  {% for t in page.tags|doc_taglist %}<a class="chip doc-tag" href="{{ url_for('doc_search', q=t) }}">{{ t }}</a>{% endfor %}
+</p>
+
+<div class="card md doc-paper">{% if page.body.strip() %}{{ body }}{% else %}<p class="muted">Diese Seite hat noch keinen Inhalt.</p>{% endif %}</div>
+
+{% set attach = files|rejectattr('kind', 'equalto', 'bild')|list %}
+{% if attach %}
+<section class="doc-attach">
+  <h2>{{ ico('clip') }}Anhänge</h2>
+  <div class="card flush">
+    {% for f in attach %}
+    <div class="doc-file">
+      <a class="doc-file-main" href="{{ url_for('doc_file', fid=f.id, _name=f.name) }}" download>
+        {{ ico(f.kind) }}<span><b>{{ f.name }}</b><span class="muted small">{{ 'ZIP-Archiv' if f.kind == 'zip' else 'PDF' }} · {{ f.size|groesse }}{% if f.entries %} · {{ f.entries.count }} Datei{{ 'en' if f.entries.count != 1 }}{% endif %}</span></span>
+        <span class="doc-file-dl">{{ ico('download') }}</span>
+      </a>
+      {% if f.entries and f.entries.files %}
+      <details class="doc-zip"><summary class="small">Inhalt anzeigen</summary>
+        <ul>{% for name, size in f.entries.files %}<li><code>{{ name }}</code> <span class="muted">{{ size|groesse }}</span></li>{% endfor %}
+        {% if f.entries.count > f.entries.files|length %}<li class="muted">… und {{ f.entries.count - f.entries.files|length }} weitere</li>{% endif %}</ul>
+      </details>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted small doc-sandbox">{{ ico('shield') }}Anhänge werden nur heruntergeladen, nie im Browser oder auf dem Server ausgeführt.</p>
+</section>
+{% endif %}
+
+<nav class="doc-pager">
+  {% if prev_p %}<a class="btn" href="{{ url_for('doc_page', pid=prev_p.id) }}">{{ ico('left') }}<span>{{ prev_p.title }}</span></a>{% else %}<span></span>{% endif %}
+  {% if next_p %}<a class="btn" href="{{ url_for('doc_page', pid=next_p.id) }}"><span>{{ next_p.title }}</span>{{ ico('right') }}</a>{% endif %}
+</nav>
+{% if request.args.gespeichert %}<script>try { localStorage.removeItem({{ ('handbuch-entwurf:' ~ request.args.gespeichert)|tojson }}); } catch (e) {}</script>{% endif %}
+{% endblock %}

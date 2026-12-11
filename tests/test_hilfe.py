@@ -17,8 +17,9 @@ for role in ("leader", "trainer", "shooter"):
     db.execute("INSERT INTO users(name, username, password_hash, role, active, must_change_pw) VALUES(?,?,?,?,1,0)", (role, role, A.generate_password_hash("passwort12"), role))
 db.execute("UPDATE users SET must_change_pw=0"); db.commit()
 check(app.test_client().get("/anleitungen").status_code in (302, 401), "login needed")
-pages = {r: login(r, "passwort12").get("/anleitungen") for r in ("leader", "trainer", "shooter")}
-pages["admin"] = login("admin", "adminpass1").get("/anleitungen")
+check(app.test_client().get("/anleitungen/app").status_code in (302, 401), "login needed app")
+pages = {r: login(r, "passwort12").get("/anleitungen/app") for r in ("leader", "trainer", "shooter")}
+pages["admin"] = login("admin", "adminpass1").get("/anleitungen/app")
 for r, p in pages.items():
     check(p.status_code == 200, r)
 b = {r: p.get_data(as_text=True) for r, p in pages.items()}

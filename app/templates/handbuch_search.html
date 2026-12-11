@@ -1,0 +1,23 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}Suche · Anleitungen{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+<h1>Suche</h1>
+{% if not q %}
+  <p class="muted">Gib links ein oder mehrere Stichwörter ein. Gesucht wird in Titeln, Stichwörtern und Text aller Seiten, die für dich freigegeben sind.</p>
+{% elif not hits %}
+  <p>Keine Treffer für „{{ q }}“.</p>
+  <p class="muted small">Tipp: weniger oder kürzere Wörter versuchen, z. B. „Kamera“ statt „Kameras“. Die eingebaute <a href="{{ url_for('help_app') }}">App-Anleitung</a> wird nicht durchsucht.</p>
+{% else %}
+  <p class="muted">{{ total }} Treffer für „{{ q }}“{% if total > hits|length %}, die ersten {{ hits|length }}{% endif %}</p>
+  <div class="list">
+  {% for score, p, snip in hits %}
+    <a class="card doc-hit" href="{{ url_for('doc_page', pid=p.id) }}">
+      <b>{{ ico('page') }}{{ p.title }}</b>
+      <span class="muted small">{{ p.book_title }}{% if p.chapter_title %} / {{ p.chapter_title }}{% endif %}</span>
+      {% if snip %}<span class="small">{{ snip }}</span>{% endif %}
+    </a>
+  {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

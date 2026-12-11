@@ -7,3 +7,7 @@ data/
 *.tar.gz
 tests/
 .github/
+# Vereinsdaten (auch Handbuch-Seiten, Bilder, Anhänge) nie ins Image
+*.db
+*.db-*
+*.sqlite
