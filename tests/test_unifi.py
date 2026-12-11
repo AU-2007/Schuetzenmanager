@@ -13,7 +13,14 @@ def check(c, m):
     assert c, m; ok += 1
 
 # ---- nachgebauter UniFi-Server (Integration v1)
-STATE = {"key": "geheimer-schluessel-123", "fw": "7.1.66", "calls": 0}
+STATE = {"key": "geheimer-schluessel-123", "fw": "7.1.66", "calls": 0, "legacy": True}
+LEGACY_STA = [{"mac": "EC:71:DB:3D:0D:8D", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 1, "is_wired": True},
+              {"mac": "e0:51:d8:1c:8c:f0", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 1, "is_wired": True},
+              {"mac": "aa:bb:cc:00:00:02", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 2, "is_wired": True},
+              {"mac": "kaputt", "sw_mac": "x", "sw_port": "1"}]
+LEGACY_DEV = [{"mac": "58:d6:1f:77:f9:c8", "uplink": {"uplink_mac": "6c:63:f8:8f:11:2f", "uplink_remote_port": 3},
+               "port_table": [{"port_idx": 1, "name": "Kamera <Flur>"}, {"port_idx": 2, "name": "Port 2"}, {"port_idx": 15, "name": "SFP+ 1"}]},
+              {"mac": "6c:63:f8:8f:11:2f", "port_table": []}]
 SITE = "88f7af54-98f8-306a-a1c7-c9349722b1f6"
 DEVICES = [
     {"id": "d-gw", "name": "Cloud Schützenhaus", "model": "UCG Ultra", "macAddress": "6c:63:f8:8f:11:2f", "ipAddress": "192.168.1.1", "state": "ONLINE"},
@@ -47,6 +54,10 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(401, {"error": "unauthorized"})
         from urllib.parse import urlsplit, parse_qs
         u = urlsplit(self.path); qs = parse_qs(u.query); off = int(qs.get("offset", ["0"])[0]); lim = int(qs.get("limit", ["25"])[0])
+        if u.path in ("/proxy/network/api/s/default/stat/sta", "/proxy/network/api/s/default/stat/device"):
+            if not STATE["legacy"]:
+                return self.send(401, {"meta": {"rc": "error"}})
+            return self.send(200, {"meta": {"rc": "ok"}, "data": LEGACY_STA if u.path.endswith("sta") else LEGACY_DEV})
         p = u.path.replace("/proxy/network/integration", "")
         def page(items): return {"offset": off, "limit": lim, "count": len(items[off:off + lim]), "totalCount": len(items), "data": items[off:off + lim]}
         if p == "/v1/sites": return self.send(200, page([{"id": SITE, "internalReference": "default", "name": "Default"}]))
@@ -103,15 +114,25 @@ check("Abgleich erfolgreich: 3 Netzwerkgeräte" in txt(r), "sync ok")
 pid, body, sync = db.execute("SELECT id, body, sync FROM doc_pages WHERE book_id=?", (bid,)).fetchone()
 check(sync == "unifi" and "Live-Stand" in db.execute("SELECT title FROM doc_pages WHERE id=?", (pid,)).fetchone()[0], "live page created")
 check("Cloud Schützenhaus" in body and "USW 16 PoE" in body and "Switch - Core - Tresorraum" in body and "7.1.66" in body, "devices listed")
-check("| 1 | verbunden | 100 Mbit/s | RJ45 | an, 802.3at |" in body and "| 2 | frei |" in body and "| 15 | verbunden | 1 Gbit/s |" in body, "ports listed")
+check("| 1 | Kamera <Flur>: Kamera - Eingang, Meyton-Bildserver | verbunden | 100 Mbit/s | RJ45 | an, 802.3at |" in body
+      and "| 2 | – | frei |" in body and "| 15 | – | verbunden | 1 Gbit/s |" in body, "ports listed with devices:\n" + body)
+check("Switch - Core - Tresorraum, Port 1 |" in body and "| Cloud Schützenhaus, Port 3 |" in body, "port in device and client tables")
 check("Kamera - Eingang" in body and "Meyton-Bildserver" in body and "Gerät 249" in body, "wired clients in selected nets, all pages")
 check("Handy Anton" not in body and "Gast-Laptop" not in body and "Teleport Ralf" not in body, "wifi, guests and teleport left out")
 page = txt(adm.get(f"/anleitungen/seite/{pid}"))
-check("<b>Böse</b>" not in page and "&lt;b&gt;Böse&lt;/b&gt;" in page, "names escaped")
-check("offline" in body and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec:71:db:3d:0d:8d | Switch - Core - Tresorraum |" in body
-      and "| Switch - Core - Tresorraum | USW 16 PoE | `192.168.1.212` | 58:d6:1f:77:f9:c8 | online | 7.1.66 | Cloud Schützenhaus |" in body, "status + uplink names: " + body[:0])
+check("<b>Böse</b>" not in page and "&lt;b&gt;Böse&lt;/b&gt;" in page and "<Flur>" not in page and "&lt;Flur&gt;" in page, "names escaped")
+check("offline" in body and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec:71:db:3d:0d:8d | Switch - Core - Tresorraum, Port 1 |" in body
+      and "| Switch - Core - Tresorraum | USW 16 PoE | `192.168.1.212` | 58:d6:1f:77:f9:c8 | online | 7.1.66 | Cloud Schützenhaus, Port 3 |" in body, "status + uplink names: " + body[:0])
 check("jeden Abend automatisch aus UniFi" in page, "sync banner")
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == 0, "no revision on first sync")
+# ohne klassische Schnittstelle: Seite trotzdem, mit Hinweis
+STATE["legacy"] = False
+adm.post("/anleitungen/unifi", data=cfg(action="sync"))
+bl = db.execute("SELECT body FROM doc_pages WHERE id=?", (pid,)).fetchone()[0]
+check("gibt diese UniFi-Version über den API-Schlüssel nicht heraus" in bl and "| 1 | – | verbunden |" in bl
+      and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec:71:db:3d:0d:8d | Switch - Core - Tresorraum |" in bl, "fallback without ports")
+STATE["legacy"] = True
+db.execute("DELETE FROM doc_revisions WHERE page_id=?", (pid,)); db.commit()
 # Netzfilter: nur Kameras
 adm.post("/anleitungen/unifi", data=cfg(action="sync", nets="Kameras = 192.168.40.0/24"))
 b2 = db.execute("SELECT body FROM doc_pages WHERE id=?", (pid,)).fetchone()[0]
