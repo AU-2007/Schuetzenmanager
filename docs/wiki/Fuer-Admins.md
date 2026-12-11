@@ -150,12 +150,26 @@ Zeitpläne & Sicherungen (Uhrzeiten, Anzahl Sicherungen, automatische Wartung, N
 Der Laptop der DISAG-Anlage holt sich die Startlisten (mit Standbelegung) kommender Heimwettkämpfe selbst ab:
 
 1. *App-Konfiguration → DISAG-Laptop*: einschalten, **Schlüssel erzeugen**, **Programm für den Laptop** herunterladen.
-2. Am Laptop (normaler Benutzer): `powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten`, Schlüssel einfügen.
-   Danach läuft alle 2 Minuten ein Abruf (Windows-Aufgabenplanung) und legt die Dateien nach `C:\DISAG-Import`.
+2. Am Laptop (normaler Benutzer): `powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten`, Schlüssel einfügen
+   und die Fragen beantworten (Enter übernimmt den Vorschlag):
+
+   | Frage | Vorschlag | Möglich |
+   |---|---|---|
+   | Ordner für die Startlisten | `C:\DISAG-Import` | jeder vollständige Pfad |
+   | Wann abrufen? | 1 = regelmäßig | 1 = bei der Anmeldung und alle N Minuten, 2 = nur einmal nach der Anmeldung, 3 = nur von Hand |
+   | Alle wie viele Minuten | 2 | 1 bis 1440 (nur bei 1) |
+   | Alte Startlisten löschen | ja | ja/nein |
+   | Desktop-Verknüpfung „DISAG-Startlisten holen“ | ja | ja/nein |
+
+   Später ändern, ohne den Schlüssel neu einzugeben:
+   `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Schuetzenmanager\disag-abruf.ps1" -Einstellungen`.
+   Ohne Fragen, z. B. für mehrere Laptops: `-Einrichten -Ziel D:\Import -Modus intervall -Minuten 5 -Aufraeumen ja -Verknuepfung nein`.
+   Die Einstellungen stehen in `%LOCALAPPDATA%\Schuetzenmanager\einstellungen.json`, das Protokoll in `abruf.log` daneben.
 3. In OpticScore-Server einmal *Import von Wettkampfdaten* mit einer der Dateien öffnen, die Spalten zuordnen und als
    Konfiguration „Schützenmanager“ speichern. Am Wettkampftag: Import → Datei → Konfiguration → Start → Wettkampf öffnen.
 
-Der Laptop braucht nur HTTPS zur Adresse der App (in UniFi gezielt freigeben, wenn er sonst kein Internet hat).
+Der Schlüssel wird nur über HTTPS geschickt; `http://` lassen App und Programm nur für Adressen im eigenen Netz
+(192.168.x.x, 10.x.x.x usw.) zu. Der Laptop braucht nur HTTPS zur Adresse der App (in UniFi gezielt freigeben, wenn er sonst kein Internet hat).
 Der Schlüssel darf nur diese Startlisten lesen; in der App liegt nur sein SHA-256, am Laptop ist er per Windows (DPAPI)
 verschlüsselt. Ein neuer Schlüssel macht den alten ungültig.
 

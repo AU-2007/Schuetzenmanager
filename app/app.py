@@ -6166,8 +6166,14 @@ def disag_file(mid):
 def disag_script():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "disag-abruf.ps1")
     base = (setting("public_url") or request.host_url).rstrip("/")
-    if not re.match(r"^https?://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~/-]*)?$", base):
+    m_ = re.match(r"^(https?)://([A-Za-z0-9.\-]+)(:\d+)?(/[A-Za-z0-9._~/-]*)?$", base)
+    if not m_:
         abort(400)
+    if m_.group(1) == "http" and not re.fullmatch(r"localhost|(127|10)(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}", m_.group(2)):
+        # Der Geräteschlüssel darf nicht unverschlüsselt durchs Internet (http nur im eigenen Netz)
+        return app.response_class("Die öffentliche Adresse der App muss mit https:// beginnen (unter Verein eintragen). "
+                                  "Über http:// ginge der Geräteschlüssel unverschlüsselt durchs Netz.", status=400,
+                                  mimetype="text/plain")
     text = open(path, encoding="utf-8").read().replace("__SERVER__", base)
     # Windows PowerShell 5.1 erwartet UTF-8 mit BOM und CRLF
     data = "\ufeff".encode("utf-8") + text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")

@@ -98,7 +98,7 @@
       <a class="btn small-btn primary" href="{{ url_for('disag_flex_export', mid=m.id) }}">FLEX-Datei herunterladen (.csv)</a>
       <a class="btn small-btn" href="{{ url_for('disag_export', mid=m.id) }}">Startliste mit Ständen (.csv)</a>
     </div>
-    {% if disag_auto %}<p class="small" style="margin:0"><span class="pill av-ja">Automatisch</span> Diese Startliste liegt nach dem Speichern innerhalb von 2 Minuten auf dem DISAG-Laptop in <code>C:\DISAG-Import</code>. In OpticScore: Import von Wettkampfdaten → Konfiguration „Schützenmanager“ → Start.</p>{% endif %}
+    {% if disag_auto %}<p class="small" style="margin:0"><span class="pill av-ja">Automatisch</span> Diese Startliste landet beim nächsten Abruf auf dem DISAG-Laptop im Import-Ordner (Standard <code>C:\DISAG-Import</code>). In OpticScore: Import von Wettkampfdaten → Konfiguration „Schützenmanager“ → Start.</p>{% endif %}
   </div>
 </section>
 {% endif %}

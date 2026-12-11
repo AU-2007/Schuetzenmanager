@@ -103,6 +103,11 @@ check(ps.startswith(b"\xef\xbb\xbf") and b"\r\n" in ps and b"\n\n" not in ps.rep
 check(b"$Server = 'http://localhost'" in ps and b"__SERVER__'" not in ps.split(b"$Server = ")[1][:40] and key.encode() not in ps, "server filled, no key")
 db.execute("INSERT INTO settings(key, value) VALUES('public_url', 'https://app.example.de') ON CONFLICT(key) DO UPDATE SET value=excluded.value"); db.commit()
 check(b"$Server = 'https://app.example.de'" in adm.get("/admin/konfiguration/disag/disag-abruf.ps1").data, "public url used")
+for url, ok_ in (("http://app.example.de", False), ("http://localhost.example.de", False), ("http://10.evil.de", False),
+                ("http://192.168.1.20:8000", True), ("http://10.0.0.5", True), ("https://app.example.de:8443", True)):
+    db.execute("UPDATE settings SET value=? WHERE key='public_url'", (url,)); db.commit()
+    r = adm.get("/admin/konfiguration/disag/disag-abruf.ps1")
+    check((r.status_code == 200) == ok_ and (ok_ or b"https://" in r.data), f"https rule {url}: {r.status_code}")
 db.execute("UPDATE settings SET value=? WHERE key='public_url'", ("https://x.de/'; Remove-Item C:\\ #",)); db.commit()
 check(adm.get("/admin/konfiguration/disag/disag-abruf.ps1").status_code == 400, "unsafe url refused")
 adm.post("/admin/konfiguration/disag", data={"csrf": "t", "action": "key"})

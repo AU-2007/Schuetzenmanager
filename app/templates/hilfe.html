@@ -257,7 +257,8 @@
     <details class="card help" id="hilfe-disag-laptop">
       <summary>Startlisten automatisch auf den DISAG-Laptop</summary>
       <p>Unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Konfiguration → DISAG-Laptop</a> einschalten, einen Geräteschlüssel erzeugen und das Programm für den Laptop herunterladen. Am Laptop einmal <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code> ausführen und den Schlüssel einfügen.</p>
-      <p>Danach holt der Laptop alle 2 Minuten die Startlisten aller Heimwettkämpfe, die eine Uhrzeit und eine Standbelegung haben, und legt sie in <code>C:\DISAG-Import</code>. Wird die Standbelegung geändert, wird die Datei ersetzt; vorbei gegangene Wettkämpfe verschwinden.</p>
+      <p>Beim Einrichten fragt das Programm nach dem Ordner (Vorschlag <code>C:\DISAG-Import</code>), wann abgerufen wird (regelmäßig alle N Minuten, nur einmal nach der Windows-Anmeldung oder nur von Hand über eine Desktop-Verknüpfung), ob alte Startlisten gelöscht werden und ob die Verknüpfung „DISAG-Startlisten holen“ auf den Desktop soll. Enter übernimmt jeweils den Vorschlag. Ändern geht später mit <code>-Einstellungen</code> statt <code>-Einrichten</code>, ohne den Schlüssel neu einzugeben.</p>
+      <p>Der Laptop holt die Startlisten aller Heimwettkämpfe, die eine Uhrzeit und eine Standbelegung haben. Wird die Standbelegung geändert, wird die Datei beim nächsten Abruf ersetzt. Vorbei gegangene Wettkämpfe verschwinden, wenn das Löschen eingeschaltet ist.</p>
       <p>In OpticScore-Server einmal unter <b>Import von Wettkampfdaten</b> die Spalten zuordnen und als Konfiguration speichern. Am Wettkampftag: Import → Datei → Konfiguration → Start, dann den Wettkampf öffnen.</p>
       <p class="tip">Hat der Laptop sonst kein Internet, braucht er in der Firewall nur eine Freigabe zur Adresse der App über HTTPS.</p>
     </details>

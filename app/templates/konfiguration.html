@@ -98,7 +98,7 @@
 </form>
 
 {% elif bereich == 'disag' %}
-<p class="muted doc-lead">Sobald bei einem Heimwettkampf Uhrzeit und Standbelegung gespeichert sind, holt sich der DISAG-Laptop die Startliste von selbst (alle 2 Minuten) und legt sie in den Ordner <code>C:\DISAG-Import</code>. In OpticScore dann nur noch importieren und den Wettkampf öffnen.</p>
+<p class="muted doc-lead">Sobald bei einem Heimwettkampf Uhrzeit und Standbelegung gespeichert sind, holt sich der DISAG-Laptop die Startliste von selbst und legt sie in einen Ordner (Standard <code>C:\DISAG-Import</code>). Wie oft und wohin, stellst du am Laptop ein. In OpticScore dann nur noch importieren und den Wettkampf öffnen.</p>
 
 {% if new_key %}
 <div class="card stack doc-key">
@@ -149,11 +149,12 @@
     <li>Oben <b>Schlüssel erzeugen</b> und <b>Programm für den Laptop</b> herunterladen, die Datei auf den Laptop kopieren (z. B. per USB-Stick).</li>
     <li>Am Laptop PowerShell öffnen (normaler Benutzer, kein Admin nötig) und ausführen:<br>
       <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code><br>
-      Schlüssel einfügen, wenn er abgefragt wird. Das Programm prüft die Verbindung und ruft danach alle 2 Minuten ab, solange der Benutzer angemeldet ist.</li>
-    <li><b>Einmalig in OpticScore-Server:</b> Import von Wettkampfdaten → eine Datei aus <code>C:\DISAG-Import</code> wählen → die Spalten zuordnen (Wettkampf, Durchgang, Stand, Name, Vorname, Verein, Mannschaft, Jahrgang, Geschlecht, Ausweisnummer …) → als Konfiguration <i>Schützenmanager</i> speichern.</li>
+      Schlüssel einfügen, wenn er abgefragt wird. Beim Einrichten fragt das Programm nach dem Ordner (Vorschlag <code>C:\DISAG-Import</code>), wann abgerufen wird (regelmäßig alle N Minuten, nur einmal nach der Windows-Anmeldung oder nur von Hand über eine Desktop-Verknüpfung), ob alte Startlisten gelöscht werden und ob die Verknüpfung „DISAG-Startlisten holen“ auf den Desktop soll. Enter übernimmt jeweils den Vorschlag. Danach prüft das Programm die Verbindung.</li>
+    <li><b>Später ändern</b> (ohne neuen Schlüssel): <code>powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Schuetzenmanager\disag-abruf.ps1" -Einstellungen</code></li>
+    <li><b>Einmalig in OpticScore-Server:</b> Import von Wettkampfdaten → eine Datei aus dem Import-Ordner wählen → die Spalten zuordnen (Wettkampf, Durchgang, Stand, Name, Vorname, Verein, Mannschaft, Jahrgang, Geschlecht, Ausweisnummer …) → als Konfiguration <i>Schützenmanager</i> speichern.</li>
     <li><b>Am Wettkampftag:</b> Import von Wettkampfdaten → Datei wählen → Konfiguration <i>Schützenmanager</i> → Start → Wettkampf öffnen.</li>
   </ol>
-  <p class="tip">Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Entfernen: <code>.\disag-abruf.ps1 -Entfernen</code></p>
+  <p class="tip">Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Der Schlüssel wird nur über <code>https://</code> geschickt (<code>http://</code> nur im eigenen Netz). Entfernen: <code>…\disag-abruf.ps1 -Entfernen</code></p>
 </details>
 {% endif %}
 {% endblock %}
