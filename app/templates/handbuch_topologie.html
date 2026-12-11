@@ -1,0 +1,37 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}Topologie · {{ page.title }}{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('doc_book', bid=book.id) }}">{{ book.title }}</a> / <a href="{{ url_for('doc_page', pid=page.id) }}">{{ page.title }}</a></nav>
+<div class="doc-page-head">
+  <h1>Topologie</h1>
+  <div class="doc-actions">
+    <a class="btn small-btn" href="{{ url_for('doc_page', pid=page.id) }}">{{ ico('page') }} Tabellen</a>
+    {% if me.role == 'admin' %}<a class="btn small-btn" href="{{ url_for('doc_unifi') }}">{{ ico('settings') }} Abgleich</a>{% endif %}
+  </div>
+</div>
+{% if not boxes %}
+<p class="muted">Noch keine Daten. Die Ansicht entsteht beim nächsten UniFi-Abgleich.</p>
+{% else %}
+<p class="muted small doc-meta">Stand {{ at }} · {{ counts.gateway }} Gateway · {{ counts.switch }} Switch{{ 'es' if counts.switch != 1 }} · {{ counts.ap }} Access Point{{ 's' if counts.ap != 1 }} · {{ counts.client }} Endgeräte (wie auf der Live-Seite gefiltert). Zahlen an den Linien sind die Switch-Ports. Mit der Maus auf ein Gerät zeigen für Details.</p>
+<div class="topo-legend small">
+  <span><i class="k-gateway"></i>Gateway</span><span><i class="k-switch"></i>Switch</span><span><i class="k-ap"></i>Access Point</span><span><i class="k-client"></i>Endgerät</span><span><i class="k-off"></i>offline</span>
+</div>
+<div class="topo-wrap card">
+  <svg class="topo" viewBox="-1 -1 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-label="Netzwerk-Topologie">
+    {% for l in lines %}
+    <path class="topo-line" d="{{ l.d }}"/>
+    {% if l.port %}<text class="topo-port" x="{{ l.px }}" y="{{ l.py }}">{{ l.port }}</text>{% endif %}
+    {% endfor %}
+    {% for b in boxes %}{% set w = b.w or W %}
+    <g class="topo-node k-{{ b.kind }}{{ ' off' if not b.online }}" transform="translate({{ b.x }},{{ b.y }})">
+      <title>{{ b.name }}{% if b.model %} ({{ b.model }}){% endif %}{% if b.ip %}&#10;IP {{ b.ip }}{% endif %}{% if b.mac %}&#10;MAC {{ b.mac }}{% endif %}{% if b.net %}&#10;Netz {{ b.net }}{% endif %}{% if b.port %}&#10;Port {{ b.port }}{% endif %}{% if b.poe %}&#10;PoE {{ '%.1f'|format(b.poe) }} W{% endif %}{% if b.state %}&#10;{{ b.state }}{% endif %}</title>
+      <rect width="{{ w }}" height="{{ H }}" rx="9"/>
+      <rect class="topo-bar" width="6" height="{{ H }}" rx="3"/>
+      <text class="topo-name" x="16" y="23">{{ b.name|truncate(23 if w == W else 19, True, '…', 0) }}</text>
+      <text class="topo-sub" x="16" y="42">{% if b.kind == 'internet' %}über das Gateway{% else %}{{ b.ip or b.model or b.mac }}{% if not b.online %} · {{ b.state }}{% endif %}{% endif %}</text>
+    </g>
+    {% endfor %}
+  </svg>
+</div>
+{% endif %}
+{% endblock %}

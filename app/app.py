@@ -3384,6 +3384,8 @@ def run_unifi_sync():
         links = data.get("links") or {}
         if links.get("poe"):
             poe_store(links["poe"])
+        set_setting("unifi_topo", json.dumps({"at": stamp, "nodes": UNI.build_topology(data, nets, cfg["wired"], cfg["noguest"])},
+                                             ensure_ascii=False))
         body = UNI.build_markdown(data, nets, cfg["wired"], cfg["noguest"], stamp, cfg["hour"],
                                   poe_avg=poe_averages(POE_DAYS), poe_days=POE_DAYS)
         page = q("SELECT * FROM doc_pages WHERE id=? AND sync='unifi'", (cfg["page"],), one=True) if cfg["page"] else None
@@ -3416,6 +3418,89 @@ def run_unifi_sync():
         msg, ok = "Unerwarteter Fehler beim Abgleich (steht im Fehlerprotokoll).", False
     set_setting("unifi_status", json.dumps({"at": now, "ok": ok, "msg": msg}, ensure_ascii=False))
     return ok, msg
+
+
+# ---- Topologie-Ansicht (aus dem letzten Abgleich, gezeichnet als SVG auf dem Server)
+TOPO_W, TOPO_H, TOPO_GAP, TOPO_LEVEL, TOPO_CLIENT_STEP = 190, 58, 18, 104, 68
+
+
+def topo_layout(nodes):
+    """Knoten -> Positionen. Netzwerkgeräte als Baum nebeneinander, Endgeräte als Liste unter ihrem Gerät."""
+    byid = {n["id"]: dict(n) for n in nodes}
+    kids = {}
+    for n in byid.values():
+        if n["parent"] not in byid:
+            n["parent"] = None
+        kids.setdefault(n["parent"], []).append(n)
+    order = lambda n: (n["port"] if isinstance(n.get("port"), int) else 999, n["name"].lower())
+    for lst in kids.values():
+        lst.sort(key=order)
+    boxes, lines, col = [], [], [0]
+    seen = set()
+
+    def place(n, depth):
+        if n["id"] in seen or depth > 12:               # Schleifen in kaputten Daten abfangen
+            return
+        seen.add(n["id"])
+        devs = [k for k in kids.get(n["id"], []) if k["kind"] != "client"]
+        clients = [k for k in kids.get(n["id"], []) if k["kind"] == "client"]
+        x = col[0] * (TOPO_W + TOPO_GAP)
+        y = depth * TOPO_LEVEL
+        boxes.append(dict(n, x=x, y=y))
+        if clients:
+            col[0] += 1
+            bus = x + 14
+            for i, c in enumerate(clients):
+                cy = y + TOPO_LEVEL + i * TOPO_CLIENT_STEP
+                boxes.append(dict(c, x=x + 28, y=cy, w=TOPO_W - 28))
+                seen.add(c["id"])
+                lines.append({"d": f"M{bus},{y + TOPO_H} V{cy + TOPO_H / 2} H{x + 28}",
+                              "port": c.get("port"), "px": bus + 4, "py": cy + TOPO_H / 2 - 4})
+        if not clients and not devs:
+            col[0] += 1
+        for k in devs:
+            kx = col[0] * (TOPO_W + TOPO_GAP)
+            mid = y + TOPO_H + (TOPO_LEVEL - TOPO_H) / 2
+            lines.append({"d": f"M{x + TOPO_W / 2},{y + TOPO_H} V{mid} H{kx + TOPO_W / 2} V{y + TOPO_LEVEL}",
+                          "port": k.get("port"), "px": kx + TOPO_W / 2 + 4, "py": y + TOPO_LEVEL - 6})
+            place(k, depth + 1)
+
+    roots = kids.get(None, [])
+    for r in [r for r in roots if r["kind"] != "client"] + [r for r in roots if r["kind"] == "client"]:
+        place(r, 1)
+    for n in sorted(byid.values(), key=lambda n: (n["kind"] == "client", n["name"].lower())):   # Rest (z. B. Schleifen)
+        if n["id"] not in seen:
+            n["parent"] = None
+            place(n, 1)
+    gws = [b for b in boxes if b["kind"] == "gateway" and not b.get("parent")]
+    if gws:                                             # „Internet“ über den Gateways
+        x0 = gws[0]["x"]
+        boxes.append({"id": "inet", "kind": "internet", "name": "Internet", "ip": "", "mac": "", "model": "", "state": "",
+                      "online": True, "x": x0, "y": 0, "net": "", "port": None})
+        for g in gws:
+            lines.append({"d": f"M{x0 + TOPO_W / 2},{TOPO_H} V{TOPO_H + 23} H{g['x'] + TOPO_W / 2} V{g['y']}", "port": None})
+    width = max([b["x"] + b.get("w", TOPO_W) for b in boxes] + [TOPO_W]) + 2
+    height = max([b["y"] + TOPO_H for b in boxes] + [TOPO_H]) + 2
+    return boxes, lines, width, height
+
+
+@app.route("/anleitungen/seite/<int:pid>/topologie")
+@login_required
+def doc_topology(pid):
+    page = doc_page_or_404(pid)
+    if page["sync"] != "unifi":
+        abort(404)
+    book = doc_book_or_404(page["book_id"])
+    try:
+        topo = json.loads(setting("unifi_topo") or "{}")
+    except ValueError:
+        topo = {}
+    nodes = [n for n in topo.get("nodes") or [] if isinstance(n, dict) and isinstance(n.get("id"), str)]
+    boxes, lines, width, height = topo_layout(nodes) if nodes else ([], [], 0, 0)
+    counts = {k: sum(1 for n in nodes if n.get("kind") == k) for k in ("gateway", "switch", "ap", "client")}
+    return render_template("handbuch_topologie.html", nav=doc_nav(book, page, []), book=book, page=page, boxes=boxes,
+                           lines=lines, width=width, height=height, at=topo.get("at"), counts=counts,
+                           W=TOPO_W, H=TOPO_H, can_edit=doc_can_edit(book))
 
 
 POE_DAYS = 7          # Durchschnitt über so viele Tage

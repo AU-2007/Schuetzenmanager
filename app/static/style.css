@@ -1159,3 +1159,23 @@ a.doc-tag:hover { text-decoration: none; border-color: var(--green-2); color: va
 .doc-key { border-color: var(--green-2); }
 .doc-key input { width: 100%; font-size: .95rem; }
 .cfg-layout .doc-main > .card { margin-bottom: 14px; }
+
+/* Topologie (UniFi) */
+.topo-wrap { overflow: auto; padding: 14px; margin-top: 10px; }
+.topo { display: block; max-width: none; font-family: inherit; }
+.topo-line { fill: none; stroke: var(--muted); stroke-width: 1.5; opacity: .7; }
+.topo-port { font-size: 11px; font-weight: 600; fill: var(--muted); }
+.topo-node rect { fill: var(--card, #fff); stroke: var(--line, #d9d6cf); stroke-width: 1.2; }
+.topo-node .topo-bar { stroke: none; fill: var(--muted); }
+.topo-node.k-gateway .topo-bar, .topo-legend .k-gateway { fill: #2b5c8a; background: #2b5c8a; }
+.topo-node.k-switch .topo-bar, .topo-legend .k-switch { fill: var(--green-2); background: var(--green-2); }
+.topo-node.k-ap .topo-bar, .topo-legend .k-ap { fill: #8a5bb5; background: #8a5bb5; }
+.topo-node.k-client .topo-bar, .topo-legend .k-client { fill: #9aa3ab; background: #9aa3ab; }
+.topo-node.k-internet .topo-bar { fill: #c08a2b; }
+.topo-node.k-internet rect:first-of-type { stroke-dasharray: 4 3; }
+.topo-node.off rect:first-of-type { stroke: var(--red); stroke-width: 2; }
+.topo-node.off .topo-bar, .topo-legend .k-off { fill: var(--red); background: var(--red); }
+.topo-name { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.topo-sub { font-size: 11.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.topo-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); }
+.topo-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

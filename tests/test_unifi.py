@@ -130,6 +130,24 @@ check("offline" in body and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec
       and "| Switch - Core - Tresorraum | USW 16 PoE | `192.168.1.212` | 58:d6:1f:77:f9:c8 | online | 7.1.66 | Cloud Schützenhaus, Port 3 |" in body, "status + uplink names: " + body[:0])
 check("jeden Abend automatisch aus UniFi" in page, "sync banner")
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == 0, "no revision on first sync")
+# ---- Topologie
+t = txt(adm.get(f"/anleitungen/seite/{pid}/topologie"))
+check("<svg class=\"topo\"" in t and "Cloud Schützenhaus" in t and "Switch - Core - Tresorraum" in t and "Kamera - Eingang" in t, "topology drawn")
+check("Internet" in t and "k-gateway" in t and "k-switch off" not in t and "off\"" in t, "gateway, internet and offline switch")
+check("Handy Anton" not in t and "Gast-Laptop" not in t and "&lt;b&gt;Böse" in t and "<b>Böse" not in t, "filtered and escaped")
+check(re.search(r'class="topo-port"[^>]*>1<', t), "port labels")
+check(mf.get(f"/anleitungen/seite/{pid}/topologie").status_code == 404, "book rights apply")
+check(adm.get(f"/anleitungen/seite/999999/topologie").status_code == 404, "unknown page")
+check("Topologie ansehen" in txt(adm.get(f"/anleitungen/seite/{pid}")), "link on live page")
+nodes = json.loads(db.execute("SELECT value FROM settings WHERE key='unifi_topo'").fetchone()[0])["nodes"]
+with A.app.app_context():
+    boxes, lines, w, h = A.topo_layout(nodes)
+check(len({(b["x"], b["y"]) for b in boxes}) == len(boxes), "no overlapping boxes")
+loop = [{"id": "da", "parent": "db", "kind": "switch", "name": "A", "ip": "", "mac": "", "model": "", "state": "", "online": True, "port": None, "net": ""},
+        {"id": "db", "parent": "da", "kind": "switch", "name": "B", "ip": "", "mac": "", "model": "", "state": "", "online": True, "port": None, "net": ""}]
+with A.app.app_context():
+    check(len(A.topo_layout(loop)[0]) == 2, "loop: both shown")
+
 # ohne klassische Schnittstelle: Seite trotzdem, mit Hinweis
 STATE["legacy"] = False
 adm.post("/anleitungen/unifi", data=cfg(action="sync"))

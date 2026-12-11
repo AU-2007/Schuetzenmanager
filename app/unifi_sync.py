@@ -230,6 +230,71 @@ STATE = {"ONLINE": "online", "OFFLINE": "offline", "UP": "verbunden", "DOWN": "f
          "CONNECTION_INTERRUPTED": "Verbindung unterbrochen", "ISOLATED": "isoliert"}
 
 
+def pick_clients(data, networks, wired_only=True, no_guests=True):
+    """Verbundene Geräte nach den Einstellungen filtern -> [(Netzname, IP, Client)], sortiert."""
+    def net_of(ip):
+        return next((name for name, net in networks if ip is not None and ip.version == net.version and ip in net), None)
+
+    rows = []
+    for c in data["clients"]:
+        typ = str(c.get("type", "")).upper()
+        if typ in ("VPN", "TELEPORT"):
+            continue                                # Fernzugriffe sind keine Geräte im Netz
+        if wired_only and typ != "WIRED":
+            continue
+        access = c.get("access") if isinstance(c.get("access"), dict) else {}
+        if no_guests and str(access.get("type", "")).upper() == "GUEST":
+            continue
+        ip = _ip(c.get("ipAddress"))
+        net = net_of(ip)
+        if networks and not net:
+            continue                                # nur die ausgewählten Netze
+        rows.append((net or "", ip, c))
+    rows.sort(key=lambda r: (r[0], _ipkey(r[1])))
+    return rows
+
+
+def _kind(d, det, has_parent):
+    feats = [str(f).lower() for f in (det.get("features") or d.get("features") or []) if isinstance(f, (str, dict))]
+    model = str(d.get("model", "")).lower()
+    if not has_parent or any(x in model for x in ("ucg", "udm", "udr", "uxg", "usg", "cloud gateway", "dream")):
+        return "gateway"
+    if "accesspoint" in feats or any(x in model for x in ("u6", "u7", "uap", "ac ", "nanohd", "flexhd", "access point")):
+        return "ap"
+    return "switch"
+
+
+def build_topology(data, networks, wired_only=True, no_guests=True):
+    """Daten -> einfache Knotenliste für die Topologie-Ansicht (nur Text und Zahlen, kein HTML)."""
+    devices = data["devices"]
+    links = data.get("links") if isinstance(data.get("links"), dict) else None
+    ids = {d.get("id") for d in devices}
+    by_mac = {_mac(d.get("macAddress")): d for d in devices if _mac(d.get("macAddress"))}
+    clip = lambda v, n=60: " ".join(str(v if v is not None else "").split())[:n]
+    nodes = []
+    for d in devices:
+        det = data["details"].get(d.get("id")) or {}
+        up = (det.get("uplink") or d.get("uplink") or {}).get("deviceId")
+        up = up if up in ids and up != d.get("id") else None
+        w = links and (links["devices"].get(_mac(d.get("macAddress"))))
+        nodes.append({"id": "d" + clip(d.get("id"), 64), "parent": "d" + clip(up, 64) if up else None,
+                      "kind": _kind(d, det, bool(up)), "name": clip(d.get("name") or d.get("model") or d.get("macAddress")),
+                      "model": clip(d.get("model"), 40), "ip": clip(d.get("ipAddress") or det.get("ipAddress"), 45),
+                      "mac": clip(d.get("macAddress"), 20), "state": clip(STATE.get(d.get("state"), d.get("state")), 30),
+                      "online": d.get("state") in (None, "ONLINE"), "port": w[1] if w and up else None, "net": ""})
+    for net, ip, c in pick_clients(data, networks, wired_only, no_guests):
+        up = c.get("uplinkDeviceId")
+        w = links and links["clients"].get(_mac(c.get("macAddress")))
+        if w and w[0] in by_mac:
+            up = by_mac[w[0]].get("id")
+        nodes.append({"id": "c" + clip(c.get("id") or c.get("macAddress"), 64), "parent": "d" + clip(up, 64) if up in ids else None,
+                      "kind": "client", "name": clip(c.get("name") or c.get("hostname") or c.get("macAddress")),
+                      "model": "", "ip": str(ip) if ip else "", "mac": clip(c.get("macAddress"), 20), "state": "verbunden",
+                      "online": True, "port": w[1] if w else None, "net": clip(net, 60),
+                      "poe": (links["poe"].get(w) if links and w else None)})
+    return nodes[:600]
+
+
 def build_markdown(data, networks, wired_only=True, no_guests=True, stamp="", hour=21, poe_avg=None, poe_days=7):
     """Daten -> Markdown der Seite „Live-Stand Netzwerk“. poe_avg: {(Switch-MAC, Port): (Ø, max, Anzahl Messungen)}."""
     poe_avg = poe_avg or {}
@@ -268,28 +333,11 @@ def build_markdown(data, networks, wired_only=True, no_guests=True, stamp="", ho
     if not devices:
         out.append("| keine Geräte gefunden | | | | | | |")
 
-    def net_of(ip):
-        return next((name for name, net in networks if ip is not None and ip.version == net.version and ip in net), None)
-
-    rows = []
-    for c in data["clients"]:
-        typ = str(c.get("type", "")).upper()
-        if typ in ("VPN", "TELEPORT"):
-            continue                                # Fernzugriffe sind keine Geräte im Netz
-        if wired_only and typ != "WIRED":
-            continue
-        access = c.get("access") if isinstance(c.get("access"), dict) else {}
-        if no_guests and str(access.get("type", "")).upper() == "GUEST":
-            continue
-        ip = _ip(c.get("ipAddress"))
-        net = net_of(ip)
-        if networks and not net:
-            continue                                # nur die ausgewählten Netze
-        rows.append((net or "", ip, c))
+    rows = pick_clients(data, networks, wired_only, no_guests)
+    for _net, _ip_, c in rows:
         w = where(c.get("macAddress"))
         if w:
             on_port.setdefault(w, []).append(c.get("name") or c.get("hostname") or c.get("macAddress") or "")
-    rows.sort(key=lambda r: (r[0], _ipkey(r[1])))
 
     port_parts = []
     for d in devices:
