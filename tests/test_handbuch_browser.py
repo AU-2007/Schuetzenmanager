@@ -138,6 +138,34 @@ check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).f
 pg.goto(f"{BASE}/anleitungen/seite/{pid}/versionen")
 check(pg.locator("text=3 zurück").count() == 1, "revisions listed")
 
+# 7b) Reihenfolge per Ziehen und per Pfeil, Inhaltsverzeichnis, klappbare Seitenleiste
+ka = db.execute("INSERT INTO doc_chapters(book_id, title, sort) VALUES(?, 'Kapitel A', 10)", (bid,)).lastrowid
+kb_ = db.execute("INSERT INTO doc_chapters(book_id, title, sort) VALUES(?, 'Kapitel B', 20)", (bid,)).lastrowid
+for t in ("Seite 1", "Seite 2"):
+    db.execute("INSERT INTO doc_pages(book_id, chapter_id, title, body, sort, created, updated) VALUES(?,?,?,?,?,?,?)", (bid, ka, t, "x", 10 if t.endswith("1") else 20, "2026-01-01", "2026-01-01"))
+db.commit()
+pg.goto(f"{BASE}/anleitungen/buch/{bid}")
+check(pg.locator(".toc").is_visible() and pg.locator(".toc-chapter").count() == 2, "toc on book page")
+pg.click("[data-ord-open=book-ord]")
+src_item = pg.locator(".ord-item", has_text="Seite 2"); dst = pg.locator(f".ord-group[data-chapter='{kb_}'] .ord-list")
+src_item.drag_to(dst)
+check(pg.locator(f".ord-group[data-chapter='{kb_}'] .ord-item", has_text="Seite 2").count() == 1, "dragged into chapter B")
+pg.locator(".ord-item", has_text="Internet geht nicht").locator("[data-mv='1']").click()
+pg.locator(f".ord-group[data-chapter='{kb_}'] [data-cmv='-1']").click()
+pg.click("[data-ord-save]"); pg.wait_for_load_state("load"); pg.wait_for_selector(".toc")
+check(db.execute("SELECT chapter_id FROM doc_pages WHERE title='Seite 2'").fetchone()[0] == kb_, "drag saved")
+check(db.execute("SELECT chapter_id FROM doc_pages WHERE id=?", (pid,)).fetchone()[0] == ka, "arrow moved page into next chapter")
+check([r[0] for r in db.execute("SELECT title FROM doc_chapters WHERE book_id=? ORDER BY sort", (bid,))] == ["Kapitel B", "Kapitel A"], "chapter arrow saved")
+sb = pg.locator(f".doc-nav-book[data-key='b{bid}']")
+check(sb.evaluate("d => d.open"), "current book open in sidebar")
+sb.locator(".doc-nav-chev").click()
+check(not sb.evaluate("d => d.open"), "collapsed with arrow")
+pg.locator(".doc-nav-book[data-key='app'] .doc-nav-chev").click()
+pg.goto(f"{BASE}/anleitungen")
+check(pg.locator(".doc-nav-book[data-key='app']").evaluate("d => d.open"), "open state remembered")
+pg.goto(f"{BASE}/anleitungen/app")
+check(pg.locator(".toc-page").count() > 20 and pg.locator(".doc-nav-book[data-key='app'] .doc-nav-page").count() > 20, "app guide as book")
+
 # 8) Handy: Editor bedienbar
 m = br.new_context(viewport={"width": 390, "height": 844}, storage_state=ctx.storage_state()).new_page()
 m.on("pageerror", lambda e: errors.append(str(e)))

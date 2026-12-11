@@ -5,7 +5,7 @@
 <div class="doc-page-head">
   <h1>{{ page.title }}</h1>
   <div class="doc-actions">
-    <button type="button" class="btn small-btn" onclick="window.print()">{{ ico('print') }} Drucken</button>
+    <a class="btn small-btn" href="{{ url_for('doc_page_pdf', pid=page.id) }}" title="Druckansicht öffnen, dort „Als PDF speichern“">{{ ico('pdf') }} PDF / Drucken</a>
     {% if can_edit %}<a class="btn primary small-btn" href="{{ url_for('doc_page_edit', pid=page.id) }}">{{ ico('edit') }} Bearbeiten</a>{% endif %}
   </div>
 </div>

@@ -10,7 +10,7 @@
     <label>Titel <input name="title" value="{{ request.form.get('title') or (book.title if book else '') }}" maxlength="120" required placeholder="z. B. Netzwerk & IT, Meyton, DISAG"></label>
     <label>Beschreibung <span class="muted small">(optional)</span>
       <textarea name="description" rows="2" maxlength="1000">{{ request.form.get('description') or (book.description if book else '') }}</textarea></label>
-    <label>Position <input name="sort" type="number" value="{{ request.form.get('sort') or (book.sort if book else 0) }}" style="max-width:140px" title="Kleiner = weiter oben"></label>
+    <p class="muted small" style="margin:0">Links, E-Mail-Adressen und Telefonnummern in der Beschreibung werden automatisch klickbar.</p>
   </section>
 
   <section class="card stack">

@@ -1,17 +1,5 @@
-{% extends "handbuch_layout.html" %}
-{% block title %}Anleitungen{% endblock %}
-{% block doc %}
-<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
-<h1>App-Anleitung</h1>
-<p class="muted" style="margin-top:-6px">Kurz erklärt, Schritt für Schritt. Du siehst die Themen, die zu deiner Rolle ({{ ROLES[me.role] }}) passen.</p>
-
-<nav class="help-toc">
-  <a href="#alle" class="chip-f">Für alle</a>
-  {% if is_trainer or can_cancel %}<a href="#training" class="chip-f">Training</a>{% endif %}
-  {% if is_leader %}<a href="#mannschaft" class="chip-f">Mannschaft &amp; Wettkampf</a>{% endif %}
-  {% if is_admin %}<a href="#admin" class="chip-f">Verwaltung</a><a href="#wartung" class="chip-f">Wartung &amp; Server</a>{% endif %}
-</nav>
-
+{# Inhalt der eingebauten App-Anleitung. Wird nicht direkt angezeigt, sondern in Kapitel (section/h2)
+   und Seiten (details/summary) zerlegt: siehe app_guide() in app.py. Rollen-Abfragen gelten weiter. #}
 {# =================================================================== FÜR ALLE #}
 <section id="alle">
   <h2>Für alle</h2>
@@ -386,4 +374,3 @@
   </div>
 </section>
 {% endif %}
-{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}{{ page.title ~ ' · ' if page }}App-Anleitung{% endblock %}
+{% block doc %}
+{% if not page %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+<div class="doc-page-head"><h1>App-Anleitung</h1>
+  <div class="doc-actions"><a class="btn small-btn" href="{{ url_for('help_app_pdf') }}">{{ ico('pdf') }} Als PDF exportieren</a></div></div>
+<p class="doc-meta small muted"><span class="doc-badge">{{ ico('phone') }}Kommt mit der App</span><span>Du siehst die Themen, die zu deiner Rolle ({{ ROLES[me.role] }}) passen.</span></p>
+<nav class="card toc" aria-label="Inhaltsverzeichnis">
+  <h2 class="toc-head">{{ ico('list') }}Inhaltsverzeichnis</h2>
+  <ol class="toc-list">
+    {% for c in chapters %}
+    {% set cn = loop.index %}
+    <li class="toc-chapter" id="{{ c.id }}">
+      <div class="toc-chapter-row"><span class="toc-num">{{ cn }}</span>{{ ico('folder') }}<span class="toc-ctitle">{{ c.title }}</span>{% if c.admin %}<span class="doc-badge">{{ ico('lock') }}nur Admins</span>{% endif %}</div>
+      <ol class="toc-list toc-sub">
+        {% for p in c.pages %}
+        <li class="toc-page"><a class="toc-link" href="{{ url_for('help_app_page', slug=p.slug) }}"><span class="toc-num">{{ cn }}.{{ loop.index }}</span><span class="toc-title">{{ p.title }}</span>{% if p.admin %}<span class="doc-badge">Admin</span>{% endif %}</a></li>
+        {% endfor %}
+      </ol>
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+<script>
+  // alte Sprungmarken (z. B. /anleitungen/app#kalender) auf die passende Seite umleiten
+  (function () { var h = location.hash.slice(1); if (h && !document.getElementById(h) && /^[\w-]+$/.test(h)) location.replace({{ url_for('help_app')|tojson }} + '/' + h); })();
+</script>
+{% else %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('help_app') }}">App-Anleitung</a> / {{ page.chapter }}</nav>
+<div class="doc-page-head">
+  <h1>{{ page.title }}</h1>
+  <div class="doc-actions"><button type="button" class="btn small-btn" onclick="window.print()">{{ ico('print') }} Drucken</button></div>
+</div>
+<div class="card md doc-paper help-page">{{ page.html }}</div>
+<nav class="doc-pager">
+  {% if prev_p %}<a class="btn" href="{{ url_for('help_app_page', slug=prev_p.slug) }}">{{ ico('left') }}<span>{{ prev_p.title }}</span></a>{% else %}<span></span>{% endif %}
+  {% if next_p %}<a class="btn" href="{{ url_for('help_app_page', slug=next_p.slug) }}"><span>{{ next_p.title }}</span>{{ ico('right') }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

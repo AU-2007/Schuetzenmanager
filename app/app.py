@@ -11,6 +11,7 @@ import calendar
 import functools
 import math
 import hashlib
+import html
 import io
 import json
 import os
@@ -2422,14 +2423,55 @@ def web_manifest():
     return resp
 
 
+def app_guide():
+    """Die eingebaute App-Anleitung als Buch: Kapitel und Seiten, passend zur Rolle der angemeldeten Person."""
+    role = current_user()["role"]
+    html_ = render_template("hilfe.html", is_admin=role == "admin", is_leader=role in ("admin", "leader"),
+                            is_trainer=role in ("admin", "trainer"), can_cancel=role in ("admin", "leader", "trainer"),
+                            platform=device_platform())
+    chapters, used = [], set()
+    for sec in re.finditer(r'<section id="([\w-]+)">\s*<h2>(.*?)</h2>(.*?)</section>', html_, re.S):
+        ch = {"id": sec.group(1), "title": re.sub(r"<[^>]+>.*?</span>|<[^>]+>", "", sec.group(2)).strip(),
+              "admin": "Admin" in sec.group(2), "pages": []}
+        for d in re.finditer(r'<details class="card help"(?: id="([\w-]+)")?(?: open)?>\s*<summary>(.*?)</summary>(.*?)</details>',
+                             sec.group(3), re.S):
+            title = re.sub(r"<span.*?</span>|<[^>]+>", "", d.group(2)).strip()
+            ascii_ = title.lower().translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}))
+            slug = base = re.sub(r"[^a-z0-9-]", "", MD.slugify(ascii_)) or "thema"      # lesbare Adresse ohne Umlaute
+            n = 2
+            while slug in used:
+                slug = f"{base}-{n}"; n += 1
+            used.add(slug)
+            ch["pages"].append({"slug": slug, "title": title, "html": d.group(3).strip(), "old": d.group(1) or "",
+                                "admin": "Admin" in d.group(2), "chapter": ch["title"]})
+        if ch["pages"]:
+            chapters.append(ch)
+    return chapters
+
+
 @app.route("/anleitungen/app")
 @login_required
 def help_app():
-    """Eingebaute Kurzanleitungen zur App, je nach Rolle (Admin-Themen nur für Admins)."""
-    role = current_user()["role"]
-    return render_template("hilfe.html", nav=doc_nav(), is_admin=role == "admin", is_leader=role in ("admin", "leader"),
-                           is_trainer=role in ("admin", "trainer"), can_cancel=role in ("admin", "leader", "trainer"),
-                           platform=device_platform())
+    """Eingebaute Kurzanleitungen zur App als Buch mit Inhaltsverzeichnis."""
+    chapters = app_guide()
+    return render_template("handbuch_app.html", nav=doc_nav(app=chapters), chapters=chapters, page=None)
+
+
+@app.route("/anleitungen/app/<slug>")
+@login_required
+def help_app_page(slug):
+    chapters = app_guide()
+    pages = [p for c in chapters for p in c["pages"]]
+    k = next((i for i, p in enumerate(pages) if p["slug"] == slug), None)
+    if k is None:
+        old = next((p for p in pages if p["old"] == slug), None)      # alte Sprungmarken (#kalender …)
+        if old:
+            return redirect(url_for("help_app_page", slug=old["slug"]))
+        abort(404)
+    from markupsafe import Markup
+    page = dict(pages[k], html=Markup(pages[k]["html"]))               # eigener Text aus der Vorlage, kein Benutzerinhalt
+    return render_template("handbuch_app.html", nav=doc_nav(app=chapters, app_page=slug), chapters=chapters, page=page,
+                           prev_p=pages[k - 1] if k > 0 else None, next_p=pages[k + 1] if k < len(pages) - 1 else None)
 
 
 # ---------------------------------------------------------------- Handbuch (Anleitungen als Bücher)
@@ -2472,6 +2514,10 @@ DOC_ICONS = {
     "code": '<path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
     "text": '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>',
     "left": '<path d="m15 18-6-6 6-6"/>',
+    "up": '<path d="m6 15 6-6 6 6"/>',
+    "down": '<path d="m6 9 6 6 6-6"/>',
+    "order": '<path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M17 4v16M13.5 16.5 17 20l3.5-3.5"/>',
+    "grip": '<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>',
     "right": '<path d="m9 18 6-6-6-6"/>',
     "shield": '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/>',
     "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 0 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>',
@@ -2540,7 +2586,7 @@ def doc_books_visible():
     return q(f"""SELECT b.*, (SELECT COUNT(*) FROM doc_pages p WHERE p.book_id=b.id) pages,
                         (SELECT level FROM doc_access da WHERE da.book_id=b.id AND da.user_id=?) mine,
                         (SELECT COUNT(*) FROM doc_access da WHERE da.book_id=b.id) shared
-                 FROM doc_books b WHERE {where} ORDER BY b.sort, b.title COLLATE NOCASE""", (uid,) + tuple(args))
+                 FROM doc_books b WHERE {where} ORDER BY b.sort, b.id""", (uid,) + tuple(args))
 
 
 def doc_books_editable():
@@ -2566,8 +2612,8 @@ def doc_page_or_404(pid):
 
 def doc_tree(bid):
     """Inhalt eines Buchs: Seiten ohne Kapitel, dann die Kapitel mit ihren Seiten."""
-    chapters = q("SELECT * FROM doc_chapters WHERE book_id=? ORDER BY sort, title COLLATE NOCASE", (bid,))
-    pages = q("SELECT id, title, chapter_id, tags, updated FROM doc_pages WHERE book_id=? ORDER BY sort, title COLLATE NOCASE",
+    chapters = q("SELECT * FROM doc_chapters WHERE book_id=? ORDER BY sort, id", (bid,))
+    pages = q("SELECT id, title, chapter_id, tags, updated FROM doc_pages WHERE book_id=? ORDER BY sort, id",
               (bid,))
     loose = [p for p in pages if p["chapter_id"] is None]
     tree = [(c, [p for p in pages if p["chapter_id"] == c["id"]]) for c in chapters]
@@ -2616,11 +2662,20 @@ def doc_add_revision(page):
           (SELECT id FROM doc_revisions WHERE page_id=? ORDER BY id DESC LIMIT ?)""", (page["id"], page["id"], DOC_REV_KEEP))
 
 
-def doc_nav(book=None, page=None, toc=None):
+def doc_nav(book=None, page=None, toc=None, app=None, app_page=None):
     """Daten für die Seitenleiste."""
-    nav = {"books": doc_books_visible(), "book": book, "page": page, "loose": [], "tree": [], "toc": toc or []}
-    if book:
-        nav["loose"], nav["tree"], _ = doc_tree(book["id"])
+    books = doc_books_visible()
+    nav = {"books": books, "book": book, "page": page, "toc": toc or [], "app": app if app is not None else app_guide(),
+           "app_page": app_page, "trees": {}}
+    if books:                                   # Inhalt aller sichtbaren Bücher für die klappbare Seitenleiste
+        ids = [b["id"] for b in books]
+        marks = ",".join("?" * len(ids))
+        chs = q(f"SELECT id, book_id, title FROM doc_chapters WHERE book_id IN ({marks}) ORDER BY sort, id", ids)
+        pgs = q(f"SELECT id, book_id, chapter_id, title FROM doc_pages WHERE book_id IN ({marks}) ORDER BY sort, id", ids)
+        for b in ids:
+            loose = [p for p in pgs if p["book_id"] == b and p["chapter_id"] is None]
+            tree = [(c, [p for p in pgs if p["chapter_id"] == c["id"]]) for c in chs if c["book_id"] == b]
+            nav["trees"][b] = (loose, tree)
     return nav
 
 
@@ -2652,6 +2707,16 @@ def doc_search():
                 continue
             score = sum(5 * (t in title) + 3 * (t in tags) + min(body.casefold().count(t), 5) for t in terms)
             hits.append((score, r, doc_snippet(body, terms)))
+        for c in app_guide():                       # eingebaute App-Anleitung (nur Themen der eigenen Rolle)
+            for p in c["pages"]:
+                body = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", p["html"]))).strip()
+                title = p["title"].casefold()
+                if not all(t in " ".join((title, body.casefold(), "app-anleitung", c["title"].casefold())) for t in terms):
+                    continue
+                score = sum(5 * (t in title) + min(body.casefold().count(t), 5) for t in terms)
+                row = {"id": None, "slug": p["slug"], "title": p["title"], "book_title": "App-Anleitung",
+                       "chapter_title": c["title"], "updated": ""}
+                hits.append((score, row, doc_snippet(body, terms)))
         hits.sort(key=lambda h: (-h[0], h[1]["title"].casefold()))
     return render_template("handbuch_search.html", nav=doc_nav(), q=raw, hits=hits[:50], total=len(hits))
 
@@ -2705,12 +2770,13 @@ def doc_book_form(book):
         elif vis not in DOC_VIS:
             flash("Unbekannte Sichtbarkeit.", "error")
         else:
-            desc, sort = doc_text("description", 1000), doc_int(request.form.get("sort"))
+            desc = doc_text("description", 1000)
             if book:
-                ex("UPDATE doc_books SET title=?, description=?, visible=?, sort=?, updated=? WHERE id=?",
-                   (title, desc, vis, sort, doc_now(), book["id"]))
+                ex("UPDATE doc_books SET title=?, description=?, visible=?, updated=? WHERE id=?",
+                   (title, desc, vis, doc_now(), book["id"]))
                 bid = book["id"]
             else:
+                sort = q("SELECT COALESCE(MAX(sort), 0) + 10 n FROM doc_books", one=True)["n"]      # neues Buch ans Ende
                 bid = ex("INSERT INTO doc_books (title, description, visible, sort, created, updated) VALUES (?,?,?,?,?,?)",
                          (title, desc, vis, sort, doc_now(), doc_now()))
             conn = db()
@@ -2729,8 +2795,10 @@ def doc_book_form(book):
 def doc_book(bid):
     book = doc_book_or_404(bid)
     loose, tree, _ = doc_tree(bid)
+    # Inhaltsverzeichnis: Überschriften jeder Seite (für Sprungmarken)
+    heads = {r["id"]: MD.render(r["body"])[1] for r in q("SELECT id, body FROM doc_pages WHERE book_id=?", (bid,))}
     return render_template("handbuch_book.html", nav=doc_nav(book), book=book, loose=loose, tree=tree, VIS=DOC_VIS,
-                           can_edit=doc_can_edit(book))
+                           can_edit=doc_can_edit(book), heads=heads)
 
 
 @app.route("/anleitungen/buch/<int:bid>/loeschen", methods=["POST"])
@@ -2746,6 +2814,82 @@ def doc_book_delete(bid):
     return redirect(url_for("help_page"))
 
 
+# ---- Reihenfolge (Drag & Drop)
+def doc_ids(v):
+    if not isinstance(v, list) or len(v) > 5000:
+        raise ValueError
+    out = []
+    for x in v:
+        if isinstance(x, bool) or not isinstance(x, int):
+            raise ValueError
+        out.append(x)
+    if len(set(out)) != len(out):
+        raise ValueError
+    return out
+
+
+@app.route("/anleitungen/buch/<int:bid>/ordnen", methods=["POST"])
+@login_required
+def doc_book_order(bid):
+    """Neue Reihenfolge von Kapiteln und Seiten: {"groups": [{"chapter": null|id, "pages": [id, …]}, …]}."""
+    book = doc_book_or_404(bid)
+    doc_need_edit(book)
+    data = request.get_json(silent=True) or {}
+    try:
+        groups = data.get("groups")
+        if not isinstance(groups, list) or not groups:
+            raise ValueError
+        chapter_ids = {r["id"] for r in q("SELECT id FROM doc_chapters WHERE book_id=?", (bid,))}
+        page_ids = {r["id"] for r in q("SELECT id FROM doc_pages WHERE book_id=?", (bid,))}
+        plan, seen_c, seen_p = [], [], []
+        for g in groups:
+            cid = g.get("chapter") if isinstance(g, dict) else "x"
+            if cid is not None and (isinstance(cid, bool) or cid not in chapter_ids):
+                raise ValueError
+            pages = doc_ids(g.get("pages"))
+            plan.append((cid, pages)); seen_p += pages
+            if cid is not None:
+                seen_c.append(cid)
+        if set(seen_p) != page_ids or len(seen_p) != len(page_ids) or set(seen_c) != chapter_ids or len(seen_c) != len(chapter_ids):
+            raise ValueError
+    except (ValueError, AttributeError, TypeError):
+        return jsonify(error="Die Reihenfolge passt nicht zum Buch. Bitte die Seite neu laden."), 400
+    conn = db()
+    for i, cid in enumerate(seen_c):
+        conn.execute("UPDATE doc_chapters SET sort=? WHERE id=?", ((i + 1) * 10, cid))
+    for cid, pages in plan:
+        for i, pid in enumerate(pages):
+            conn.execute("UPDATE doc_pages SET chapter_id=?, sort=? WHERE id=?", (cid, (i + 1) * 10, pid))
+    conn.commit()
+    doc_touch_book(bid)
+    return jsonify(ok=True)
+
+
+@app.route("/anleitungen/ordnen", methods=["POST"])
+@admin_required
+def doc_books_order():
+    """Reihenfolge der Bücher: {"books": [id, …]} (alle Bücher)."""
+    data = request.get_json(silent=True) or {}
+    try:
+        ids = doc_ids(data.get("books"))
+        if set(ids) != {r["id"] for r in q("SELECT id FROM doc_books")}:
+            raise ValueError
+    except (ValueError, AttributeError):
+        return jsonify(error="Die Reihenfolge passt nicht. Bitte die Seite neu laden."), 400
+    conn = db()
+    for i, bid in enumerate(ids):
+        conn.execute("UPDATE doc_books SET sort=? WHERE id=?", ((i + 1) * 10, bid))
+    conn.commit()
+    return jsonify(ok=True)
+
+
+@app.template_filter("verlinkt")
+def doc_linkify(text):
+    """Buchbeschreibung: Links, E-Mail-Adressen und Telefonnummern klickbar (Text escaped)."""
+    from markupsafe import Markup
+    return Markup(MD.linkify(text))
+
+
 # ---- Kapitel
 @app.route("/anleitungen/buch/<int:bid>/kapitel", methods=["POST"])
 @login_required
@@ -2753,7 +2897,8 @@ def doc_chapter_new(bid):
     doc_need_edit(doc_book_or_404(bid))
     title = doc_text("title", 120)
     if title:
-        ex("INSERT INTO doc_chapters (book_id, title, sort) VALUES (?,?,?)", (bid, title, doc_int(request.form.get("sort"))))
+        sort = q("SELECT COALESCE(MAX(sort), 0) + 10 n FROM doc_chapters WHERE book_id=?", (bid,), one=True)["n"]
+        ex("INSERT INTO doc_chapters (book_id, title, sort) VALUES (?,?,?)", (bid, title, sort))
         doc_touch_book(bid)
         flash("Kapitel angelegt.", "ok")
     return redirect(url_for("doc_book", bid=bid))
@@ -2766,7 +2911,7 @@ def doc_chapter_edit(cid):
     doc_need_edit(doc_book_or_404(c["book_id"]))
     title = doc_text("title", 120)
     if title:
-        ex("UPDATE doc_chapters SET title=?, sort=? WHERE id=?", (title, doc_int(request.form.get("sort")), cid))
+        ex("UPDATE doc_chapters SET title=? WHERE id=?", (title, cid))
         flash("Kapitel gespeichert.", "ok")
     return redirect(url_for("doc_book", bid=c["book_id"]))
 
@@ -2876,10 +3021,10 @@ def doc_page_edit(pid):
 
 def doc_page_form(book, page):
     books = doc_books_editable()          # verschieben nur in Bücher, die man selbst bearbeiten darf
-    chapters = q("SELECT * FROM doc_chapters ORDER BY sort, title COLLATE NOCASE")
+    chapters = q("SELECT * FROM doc_chapters ORDER BY sort, id")
     cid = request.args.get("kapitel", type=int)
     form = {"title": page["title"] if page else "", "body": page["body"] if page else "",
-            "tags": page["tags"] if page else "", "sort": page["sort"] if page else 0,
+            "tags": page["tags"] if page else "",
             "place": (f"c:{page['chapter_id']}" if page and page["chapter_id"] else
                       f"c:{cid}" if not page and cid else f"b:{book['id']}"),
             "rev": page["rev"] if page else 0}
@@ -2887,7 +3032,7 @@ def doc_page_form(book, page):
     if request.method == "POST":
         body = (request.form.get("body") or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
         form.update(title=doc_text("title", 200), body=body[:DOC_BODY_MAX],
-                    tags=doc_tags(request.form.get("tags")), sort=doc_int(request.form.get("sort")),
+                    tags=doc_tags(request.form.get("tags")),
                     place=request.form.get("place", ""))
         try:
             up_title, up_body = doc_md_upload()
@@ -2912,19 +3057,24 @@ def doc_page_form(book, page):
             flash("Bitte ein Buch bzw. Kapitel auswählen.", "error")
         else:
             uid, now = current_user()["id"], doc_now()
+            if page and (page["book_id"], page["chapter_id"]) == (new_bid, new_cid):
+                sort = page["sort"]                     # bleibt an ihrer Stelle
+            else:                                       # neu oder verschoben: ans Ende des Kapitels
+                sort = q("SELECT COALESCE(MAX(sort), 0) + 10 n FROM doc_pages WHERE book_id=? AND chapter_id IS ?",
+                         (new_bid, new_cid), one=True)["n"]
             if page:
                 # Version nur, wenn sich sichtbar etwas geändert hat (nicht bei reinem Speichern ohne Änderung)
                 if ((page["title"], page["tags"]) != (form["title"], form["tags"])
                         or MD.render(page["body"])[0] != MD.render(form["body"])[0]):
                     doc_add_revision(page)
                 ex("""UPDATE doc_pages SET book_id=?, chapter_id=?, title=?, body=?, tags=?, sort=?, updated=?, updated_by=?,
-                      rev=rev+1 WHERE id=?""", (new_bid, new_cid, form["title"], form["body"], form["tags"], form["sort"], now, uid,
+                      rev=rev+1 WHERE id=?""", (new_bid, new_cid, form["title"], form["body"], form["tags"], sort, now, uid,
                                       page["id"]))
                 pid = page["id"]
             else:
                 pid = ex("""INSERT INTO doc_pages (book_id, chapter_id, title, body, tags, sort, created, updated, updated_by)
                             VALUES (?,?,?,?,?,?,?,?,?)""",
-                         (new_bid, new_cid, form["title"], form["body"], form["tags"], form["sort"], now, now, uid))
+                         (new_bid, new_cid, form["title"], form["body"], form["tags"], sort, now, now, uid))
             doc_touch_book(new_bid)
             flash("Seite gespeichert.", "ok")
             return redirect(url_for("doc_page", pid=pid, gespeichert=f"p{page['id']}" if page else f"neu-b{book['id']}"))
@@ -3105,6 +3255,128 @@ def doc_file(fid, _name=None):
     resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     resp.headers["Cache-Control"] = "private, max-age=86400"
     return resp
+
+
+# ---- PDF: Import (Text wird zur Seite, PDF bleibt als Anhang) und Export (Druckansicht -> "Als PDF speichern")
+def doc_pdf_extract(data):
+    """Text aus einem PDF in einem eigenen Prozess lesen: höchstens 30 s Rechenzeit und 768 MB Speicher,
+    keine Dateien schreiben. Ein kaputtes oder bösartiges PDF kann so die App nicht blockieren."""
+    import subprocess
+    import sys
+
+    def limits():
+        import resource
+        resource.setrlimit(resource.RLIMIT_CPU, (30, 30))
+        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024,) * 2)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pdf_text.py")
+    try:
+        r = subprocess.run([sys.executable, "-I", script], input=data, capture_output=True, timeout=40,
+                           preexec_fn=limits if os.name == "posix" else None)
+    except subprocess.TimeoutExpired:
+        raise ValueError("Das PDF ließ sich nicht schnell genug lesen.")
+    if r.returncode == 3:
+        raise ValueError("Das PDF ist mit einem Passwort geschützt.")
+    if r.returncode != 0:
+        raise ValueError("Das PDF ließ sich nicht lesen.")
+    try:
+        return json.loads(r.stdout.decode("utf-8"))
+    except ValueError:
+        raise ValueError("Das PDF ließ sich nicht lesen.")
+
+
+@app.route("/anleitungen/buch/<int:bid>/pdf-import", methods=["POST"])
+@login_required
+def doc_pdf_import(bid):
+    book = doc_book_or_404(bid)
+    doc_need_edit(book)
+    f = request.files.get("pdf")
+    back = url_for("doc_book", bid=bid)
+    if not f or not f.filename or not f.filename.lower().endswith(".pdf"):
+        flash("Bitte eine PDF-Datei auswählen.", "error")
+        return redirect(back)
+    data = f.read()
+    if not data.startswith(b"%PDF-"):
+        flash("Die Datei ist kein gültiges PDF.", "error")
+        return redirect(back)
+    try:
+        info = doc_pdf_extract(data)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(back)
+    _b, cid = doc_place(request.form.get("place", ""), [book])
+    body = MD.pdf_to_md(info.get("pages") or [])
+    name = os.path.basename(f.filename.replace("\\", "/"))
+    title = doc_text_value(info.get("title")) or re.sub(r"[_]+", " ", name.rsplit(".", 1)[0]).strip()[:200] or "Importiertes PDF"
+    sort = q("SELECT COALESCE(MAX(sort), 0) + 10 n FROM doc_pages WHERE book_id=? AND chapter_id IS ?", (bid, cid), one=True)["n"]
+    now, uid = doc_now(), current_user()["id"]
+    pid = ex("""INSERT INTO doc_pages (book_id, chapter_id, title, body, tags, sort, created, updated, updated_by)
+                VALUES (?,?,?,?,?,?,?,?,?)""", (bid, cid, title, "", "PDF", sort, now, now, uid))
+    page = q("SELECT * FROM doc_pages WHERE id=?", (pid,), one=True)
+    note = ""
+    if request.form.get("keep") == "1":                      # Original als Anhang behalten
+        f.stream.seek(0)
+        row = doc_store_file(page, f)
+        note = f"> Original-PDF: [{row['name']}]({row['url']})\n\n"
+    if not body.strip():
+        body = "Im PDF wurde kein Text gefunden (z. B. eingescannte Seiten). Das Original liegt als Anhang bei."
+    ex("UPDATE doc_pages SET body=? WHERE id=?", ((note + body)[:DOC_BODY_MAX], pid))
+    doc_touch_book(bid)
+    n = len(info.get("pages") or [])
+    more = f" (nur die ersten {n} von {info.get('total')})" if info.get("total", 0) > n else ""
+    flash(f"PDF übernommen: {n} Seite{'n' if n != 1 else ''} Text{more}. Bitte kurz durchsehen, Überschriften und Bilder ergänzen.", "ok")
+    return redirect(url_for("doc_page_edit", pid=pid))
+
+
+def doc_text_value(v):
+    v = " ".join(str(v or "").split())[:200]
+    return "" if not v or v.lower() in ("untitled", "unbenannt", "microsoft word") or v.lower().endswith((".doc", ".docx")) else v
+
+
+@app.route("/anleitungen/seite/<int:pid>/pdf")
+@login_required
+def doc_page_pdf(pid):
+    page = doc_page_or_404(pid)
+    book = doc_book_or_404(page["book_id"])
+    from markupsafe import Markup
+    items = [{"num": "", "title": page["title"], "chapter": page["chapter_title"] or "", "html": Markup(MD.render(page["body"])[0]),
+              "updated": page["updated"]}]
+    return render_template("handbuch_print.html", title=page["title"], subtitle=book["title"], items=items, toc=False)
+
+
+@app.route("/anleitungen/buch/<int:bid>/pdf")
+@login_required
+def doc_book_pdf(bid):
+    book = doc_book_or_404(bid)
+    loose, tree, _ = doc_tree(bid)
+    bodies = {r["id"]: r for r in q("SELECT id, body, updated FROM doc_pages WHERE book_id=?", (bid,))}
+    from markupsafe import Markup
+    items, n = [], 0
+    for p in loose:
+        n += 1
+        items.append({"num": str(n), "title": p["title"], "chapter": "", "html": Markup(MD.render(bodies[p["id"]]["body"])[0]),
+                      "updated": bodies[p["id"]]["updated"]})
+    for c, pages in tree:
+        n += 1
+        items.append({"num": str(n), "title": c["title"], "chapter_head": True})
+        for k, p in enumerate(pages, 1):
+            items.append({"num": f"{n}.{k}", "title": p["title"], "chapter": c["title"],
+                          "html": Markup(MD.render(bodies[p["id"]]["body"])[0]), "updated": bodies[p["id"]]["updated"]})
+    return render_template("handbuch_print.html", title=book["title"], subtitle="Anleitungen", items=items, toc=True,
+                           description=book["description"])
+
+
+@app.route("/anleitungen/app/pdf")
+@login_required
+def help_app_pdf():
+    from markupsafe import Markup
+    items = []
+    for i, c in enumerate(app_guide(), 1):
+        items.append({"num": str(i), "title": c["title"], "chapter_head": True})
+        for k, p in enumerate(c["pages"], 1):
+            items.append({"num": f"{i}.{k}", "title": p["title"], "chapter": c["title"], "html": Markup(p["html"])})
+    return render_template("handbuch_print.html", title="App-Anleitung", subtitle="Anleitungen", items=items, toc=True)
 
 
 @app.route("/anleitungen/datei/<int:fid>/loeschen", methods=["POST"])

@@ -243,4 +243,71 @@ check(sh.post(f"/anleitungen/seite/{pv}/datei", data={"csrf": "t", "datei": (io.
 r = adm.post(f"/anleitungen/datei/{j['id']}/loeschen", data={"csrf": "t"}, headers={"X-Requested-With": "fetch"})
 check(r.get_json() == {"ok": True} and not db.execute("SELECT 1 FROM doc_files WHERE id=?", (j["id"],)).fetchone(), "json delete")
 check("ico" in txt(adm.get("/anleitungen")) and "📘" not in txt(adm.get("/anleitungen")), "svg icons, no emoji")
+
+# --- Reihenfolge per Ziehen (JSON), Position nicht mehr im Formular
+r = post(adm, f"/anleitungen/buch/{b_all}/kapitel", title="K1"); post(adm, f"/anleitungen/buch/{b_all}/kapitel", title="K2")
+k1, k2 = [x[0] for x in db.execute("SELECT id FROM doc_chapters WHERE book_id=? ORDER BY sort", (b_all,))]
+ps = [x[0] for x in db.execute("SELECT id FROM doc_pages WHERE book_id=? ORDER BY sort, id", (b_all,))]
+order = {"groups": [{"chapter": None, "pages": ps[1:2]}, {"chapter": k2, "pages": ps[2:][::-1]}, {"chapter": k1, "pages": ps[:1]}]}
+r = adm.post(f"/anleitungen/buch/{b_all}/ordnen", json=order, headers={"X-CSRF-Token": "t"})
+check(r.get_json() == {"ok": True}, "order saved")
+check([x[0] for x in db.execute("SELECT id FROM doc_chapters WHERE book_id=? ORDER BY sort", (b_all,))] == [k2, k1], "chapters reordered")
+check(db.execute("SELECT chapter_id FROM doc_pages WHERE id=?", (ps[0],)).fetchone()[0] == k1, "page moved to chapter by drag")
+check([x[0] for x in db.execute("SELECT id FROM doc_pages WHERE chapter_id=? ORDER BY sort", (k2,))] == ps[2:][::-1], "page order inside chapter")
+book_html = txt(adm.get(f"/anleitungen/buch/{b_all}"))
+check(book_html.index(">K2<") < book_html.index(">K1<") if ">K2<" in book_html else "K2" in book_html, "book shows new order")
+for bad in ({"groups": [{"chapter": None, "pages": ps}]}, {"groups": [{"chapter": None, "pages": ps + ps[:1]}, {"chapter": k1, "pages": []}, {"chapter": k2, "pages": []}]},
+            {"groups": [{"chapter": None, "pages": ps}, {"chapter": k1, "pages": []}, {"chapter": 99999, "pages": []}]}, {"groups": "x"}, {"groups": [{"chapter": True, "pages": []}]}):
+    check(adm.post(f"/anleitungen/buch/{b_all}/ordnen", json=bad, headers={"X-CSRF-Token": "t"}).status_code == 400, "bad order rejected")
+check(adm.post(f"/anleitungen/buch/{b_all}/ordnen", data="kaputt", headers={"X-CSRF-Token": "t", "Content-Type": "application/json"}).status_code == 400, "broken json")
+check(lead.post(f"/anleitungen/buch/{b_all}/ordnen", json=order, headers={"X-CSRF-Token": "t"}).status_code == 403, "order needs edit right")
+check(adm.post(f"/anleitungen/buch/{b_all}/ordnen", json=order).status_code == 400, "order needs csrf")
+ids = [x[0] for x in db.execute("SELECT id FROM doc_books ORDER BY sort, id")]
+check(adm.post("/anleitungen/ordnen", json={"books": ids[::-1]}, headers={"X-CSRF-Token": "t"}).get_json() == {"ok": True}
+      and [x[0] for x in db.execute("SELECT id FROM doc_books ORDER BY sort, id")] == ids[::-1], "books reordered")
+check(adm.post("/anleitungen/ordnen", json={"books": ids[1:]}, headers={"X-CSRF-Token": "t"}).status_code == 400, "incomplete book order")
+check(lead.post("/anleitungen/ordnen", json={"books": ids}, headers={"X-CSRF-Token": "t"}).status_code == 403, "book order admin only")
+e = txt(adm.get(f"/anleitungen/seite/{ps[0]}/bearbeiten")); check('name="sort"' not in e, "no position field")
+r = post(adm, f"/anleitungen/buch/{b_all}/seite/neu", title="Ganz neu", place=f"c:{k1}", body="x")
+check(db.execute("SELECT MAX(sort)=(SELECT sort FROM doc_pages WHERE title='Ganz neu') FROM doc_pages WHERE chapter_id=?", (k1,)).fetchone()[0] == 1, "new page goes to end")
+
+# --- Beschreibung: Links, Mails und Telefonnummern klickbar
+post(adm, f"/anleitungen/buch/{b_all}/bearbeiten", title="App & Verein", visible="alle", description="Hotline 06431 123456, service@meyton.eu, https://meyton.eu <script>x</script> 192.168.1.1")
+d = txt(adm.get(f"/anleitungen/buch/{b_all}"))
+check('href="tel:06431123456"' in d and 'href="mailto:service@meyton.eu"' in d and 'href="https://meyton.eu"' in d and "&lt;script&gt;" in d and 'tel:192' not in d, "description linkified safely")
+check('href="tel:+491711234567"' in MD.render("Tel. +49 171 1234567")[0], "phone in pages")
+
+# --- Inhaltsverzeichnis auf der Buchseite
+post(adm, f"/anleitungen/seite/{ps[0]}/bearbeiten", title="Mit Abschnitten", place=f"c:{k1}", body="# Erster Abschnitt\ntext\n## Unterpunkt", rev=str(db.execute("SELECT rev FROM doc_pages WHERE id=?", (ps[0],)).fetchone()[0]))
+d = txt(adm.get(f"/anleitungen/buch/{b_all}"))
+check("Inhaltsverzeichnis" in d and f'/anleitungen/seite/{ps[0]}#erster-abschnitt' in d and "Unterpunkt" in d, "toc with headings")
+
+# --- PDF: Export als Druckansicht, Import mit Text
+check("Inhaltsverzeichnis" in txt(adm.get(f"/anleitungen/buch/{b_all}/pdf")) and "window.print" in txt(adm.get(f"/anleitungen/buch/{b_all}/pdf")), "book pdf view")
+check(adm.get(f"/anleitungen/seite/{ps[0]}/pdf").status_code == 200 and sh.get(f"/anleitungen/seite/{p_sec}/pdf").status_code == 404, "page pdf respects rights")
+check("Zu einem Termin" in txt(sh.get("/anleitungen/app/pdf")), "app guide pdf")
+def mkpdf(lines):
+    stream = "BT /F1 12 Tf 50 780 Td 14 TL " + " ".join(f"({l}) Tj T*" for l in lines) + " ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = "%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out)); out += f"{i} 0 obj\n{o}\nendobj\n"
+    x = len(out)
+    out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offs)
+    out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{x}\n%%EOF"
+    return out.encode("latin-1")
+pdf = mkpdf(["Meyton Bedienung", "Den Bildserver zuerst einschalten.", "- Hauptschalter", "- Monitore"])
+r = adm.post(f"/anleitungen/buch/{b_all}/pdf-import", data={"csrf": "t", "pdf": (io.BytesIO(pdf), "Meyton_Handbuch.pdf"), "place": f"c:{k1}", "keep": "1"},
+             content_type="multipart/form-data")
+check(r.status_code == 302 and "/bearbeiten" in r.headers["Location"], "pdf import redirects to editor")
+row = db.execute("SELECT id, title, body, chapter_id FROM doc_pages WHERE title='Meyton Handbuch'").fetchone()
+check(row and "Den Bildserver zuerst einschalten." in row[2] and "- Hauptschalter" in row[2] and row[3] == k1, f"pdf text imported: {row}")
+check(db.execute("SELECT COUNT(*) FROM doc_files WHERE page_id=? AND kind='pdf'", (row[0],)).fetchone()[0] == 1 and "Original-PDF" in row[2], "original attached")
+r = adm.post(f"/anleitungen/buch/{b_all}/pdf-import", data={"csrf": "t", "pdf": (io.BytesIO(b"%PDF-1.4 kaputt"), "x.pdf")}, content_type="multipart/form-data", follow_redirects=True)
+check("nicht lesen" in txt(r), "broken pdf handled")
+r = adm.post(f"/anleitungen/buch/{b_all}/pdf-import", data={"csrf": "t", "pdf": (io.BytesIO(b"MZ"), "x.exe")}, content_type="multipart/form-data", follow_redirects=True)
+check("PDF-Datei" in txt(r), "non-pdf rejected")
+check(sh.post(f"/anleitungen/buch/{b_all}/pdf-import", data={"csrf": "t", "pdf": (io.BytesIO(pdf), "x.pdf")}, content_type="multipart/form-data").status_code == 403, "import needs edit right")
 print("HANDBUCH OK", ok)

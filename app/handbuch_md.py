@@ -13,7 +13,47 @@ import html
 import re
 
 FILE_PREFIX = "/anleitungen/datei/"
-_SAFE_URL = re.compile(r"^(https?://|mailto:|/(?!/)|#)", re.I)
+_SAFE_URL = re.compile(r"^(https?://|mailto:|tel:\+?\d+$|/(?!/)|#)", re.I)
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+(?![\w-])")
+_PHONE = re.compile(r"(?<![\w.:/@+\-])(\+\d{1,3}|0)\d[\d \-/]{4,18}\d(?![\w:/@-]|\.\d)")
+
+
+def _tel(num):
+    """Telefonnummer -> tel:-Ziel, oder None wenn es keine plausible Nummer ist (7–15 Ziffern)."""
+    digits = re.sub(r"\D", "", num)
+    if not 7 <= len(digits) <= 15:
+        return None
+    return ("+" if num.startswith("+") else "") + digits
+
+
+def _autolinks(text, raw):
+    """In bereits escaptem Text: E-Mail-Adressen und Telefonnummern als Links (fertige Links sind geparkt)."""
+    text = _EMAIL.sub(lambda m: raw(f'<a href="mailto:{m.group(0)}">{m.group(0)}</a>'), text)
+
+    def phone(m):
+        tel = _tel(m.group(0))
+        return raw(f'<a href="tel:{tel}">{m.group(0)}</a>') if tel else m.group(0)
+    return _PHONE.sub(phone, text)
+
+
+def linkify(text):
+    """Einfacher Text (z. B. Buchbeschreibung) -> HTML mit klickbaren Links, Mails und Telefonnummern."""
+    parked = []
+
+    def raw(s):
+        parked.append(s)
+        return f"\x00{len(parked) - 1}\x00"
+
+    def url(m):
+        u, tail = m.group(0), ""
+        while u and u[-1] in ".,;:!?)":
+            tail, u = u[-1] + tail, u[:-1]
+        return raw(f'<a href="{u}" target="_blank" rel="noopener noreferrer">{u}</a>') + tail
+
+    t = html.escape((text or "").replace("\x00", ""), quote=True)
+    t = re.sub(r"https?://[^\s<\x00]+", url, t)
+    t = _autolinks(t, raw).replace("\n", "<br>")
+    return re.sub(r"\x00(\d+)\x00", lambda m: parked[int(m.group(1))], t)
 _IMG_URL = re.compile(r"^" + re.escape(FILE_PREFIX) + r"\d+(/[\w.\-]*)?$")
 _LIST = re.compile(r"^( *)([-*+]|\d{1,6}[.)])\s+(.*)$")
 _HEAD = re.compile(r"^(#{1,4})\s+(.+?)\s*#*\s*$")
@@ -55,7 +95,8 @@ def inline(text):
             return label
         href = html.escape(url, quote=True)
         ext = ' target="_blank" rel="noopener noreferrer"' if url.lower().startswith(("http://", "https://")) else ""
-        return raw(f'<a href="{href}"{ext}>') + label + raw("</a>")
+        label = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", label)
+        return raw(f'<a href="{href}"{ext}>{label}</a>')         # ganzer Link geparkt: nichts darin wird nochmal verlinkt
 
     def image(m):
         alt, url = m.group(1), html.unescape(m.group(2))
@@ -75,6 +116,7 @@ def inline(text):
     text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", image, text)
     text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, text)
     text = re.sub(r"(?<![=\"'>/\w\x00])https?://[^\s<\x00]+", autolink, text)
+    text = _autolinks(text, raw)
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\w)__(.+?)__(?!\w)", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", text)
@@ -206,3 +248,57 @@ def render(text):
         i += 1
     flush()
     return "".join(out), toc
+
+
+# ---------------------------------------------------------------- PDF-Text -> Markdown
+_BULLET = re.compile(r"^\s*([•●▪◦‣∙·\-–*]|\d{1,3}[.)])\s+(.*)$")
+
+
+def md_escape(line):
+    """Text so schreiben, dass er als Text erscheint (keine ungewollte Formatierung)."""
+    line = re.sub(r"([\\`*_~\[\]|])", r"\\\1", line)
+    line = re.sub(r"^(\s*)(#|>)", r"\1\\\2", line)
+    line = re.sub(r"^(\s*)([-+])(\s)", r"\1\\\2\3", line)
+    line = re.sub(r"^(\s*\d+)([.)])(\s)", r"\1\\\2\3", line)
+    return re.sub(r"^(\s*)(-{3,})", r"\1\\\2", line)
+
+
+def pdf_to_md(pages):
+    """Rohtext der PDF-Seiten -> Absätze und Listen. Umbrochene Zeilen werden wieder zu Sätzen zusammengefügt."""
+    blocks = []
+    for text in pages:
+        text = (text or "").replace("\r", "\n").replace("\x00", "").replace("­", "")
+        para = []
+
+        def flush():
+            if para:
+                blocks.append("\n".join(para))
+                para.clear()
+
+        lines = [re.sub(r"[ \t ]+", " ", l).strip() for l in text.split("\n")]
+        for line in lines:
+            if not line:
+                flush(); continue
+            b = _BULLET.match(line)
+            if b:
+                flush()
+                marker = b.group(1)
+                prefix = (marker[:-1] + ". ") if marker[0].isdigit() else "- "
+                blocks.append(prefix + md_escape(b.group(2)))
+                continue
+            if blocks and not para and blocks[-1][:2] in ("- ",) or (blocks and not para and re.match(r"^\d+\. ", blocks[-1])):
+                prev = blocks[-1]                # Fortsetzung eines Listenpunkts
+                if not re.search(r"[.!?:]$", prev) and line[:1].islower():
+                    blocks[-1] = prev + " " + md_escape(line); continue
+            if para and para[-1].endswith("-") and line[:1].islower():
+                para[-1] = para[-1][:-1] + md_escape(line); continue          # Silbentrennung
+            if para and len(para[-1]) > 55 and not re.search(r"[.!?:;]$", para[-1]):
+                para[-1] = para[-1] + " " + md_escape(line); continue         # umbrochener Satz
+            para.append(md_escape(line))
+        flush()
+    out, prev_list = [], False
+    for b in blocks:                              # Listenpunkte zusammenhalten, sonst Leerzeile
+        is_list = b.startswith("- ") or bool(re.match(r"^\d+\. ", b))
+        out.append(("\n" if is_list and prev_list else "\n\n") + b if out else b)
+        prev_list = is_list
+    return "".join(out).strip()

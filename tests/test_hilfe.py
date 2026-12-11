@@ -22,7 +22,23 @@ pages = {r: login(r, "passwort12").get("/anleitungen/app") for r in ("leader", "
 pages["admin"] = login("admin", "adminpass1").get("/anleitungen/app")
 for r, p in pages.items():
     check(p.status_code == 200, r)
-b = {r: p.get_data(as_text=True) for r, p in pages.items()}
+import re
+clients = {r: login(r, "passwort12") for r in ("leader", "trainer", "shooter")}; clients["admin"] = login("admin", "adminpass1")
+def whole_book(c):
+    toc = c.get("/anleitungen/app").get_data(as_text=True)
+    slugs = list(dict.fromkeys(re.findall(r'href="/anleitungen/app/([\w-]+)"', toc)))
+    slugs = [x for x in slugs if x != "pdf"]
+    return toc + "".join(c.get("/anleitungen/app/" + s_).get_data(as_text=True) for s_ in slugs), slugs
+b, slugs = {}, {}
+for r, c in clients.items():
+    b[r], slugs[r] = whole_book(c)
+check(len(slugs["admin"]) == open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app/templates/hilfe.html")).read().count("<details"), "every topic became a page")
+check(all(clients["admin"].get("/anleitungen/app/" + s_).status_code == 200 for s_ in slugs["admin"]), "all admin pages open")
+check(set(slugs["shooter"]) < set(slugs["admin"]) and clients["shooter"].get("/anleitungen/app/" + [x for x in slugs["admin"] if x not in slugs["shooter"]][0]).status_code == 404, "admin topics hidden from shooter")
+check(clients["shooter"].get("/anleitungen/app/kalender").status_code == 302, "old anchor redirects")
+check("Inhaltsverzeichnis" in clients["shooter"].get("/anleitungen/app").get_data(as_text=True), "toc")
+check("Zu einem Termin" in clients["shooter"].get("/anleitungen/suche?q=absagen").get_data(as_text=True), "app guide searchable")
+check("Wartungsseite" not in clients["shooter"].get("/anleitungen/suche?q=wartungsseite").get_data(as_text=True), "search respects role")
 check("Zu einem Termin zu- oder absagen" in b["shooter"] and "Synchronisieren" in b["shooter"], "all: basics")
 for r in ("shooter",):
     check("Mannschaft &amp; Wettkampf" not in b[r] and "Wartung &amp; Server" not in b[r] and "Training ausfallen" not in b[r], "shooter sees only basics")

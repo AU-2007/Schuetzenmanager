@@ -99,6 +99,16 @@ Browser erhalten (z. B. bei abgelaufener Anmeldung) und wird beim nächsten Öff
 - Alles liegt nur in der Datenbank, nie als Datei auf dem Server, und wird nur als Download ausgeliefert; der Browser
   darf darin nichts ausführen. Bis 10 MB je Datei; alles ist in jeder Sicherung enthalten.
 
+**Ordnen und Überblick:** Jedes Buch zeigt ein nummeriertes Inhaltsverzeichnis mit den Überschriften jeder Seite.
+Mit *Reihenfolge ändern* werden Seiten und Kapitel per Ziehen (oder mit den Pfeilen, z. B. am Handy) sortiert und
+in andere Kapitel verschoben; Bücher ordnen Admins auf der Übersicht. In der Seitenleiste lassen sich Bücher mit dem
+Pfeil auf- und zuklappen. Links, E-Mail-Adressen und Telefonnummern in Beschreibungen und Seiten werden klickbar.
+
+**PDF:** *PDF importieren* macht aus dem Text eines PDFs eine neue Seite (Original als Anhang). Das PDF wird dabei in
+einem eigenen Prozess mit Zeit- und Speichergrenze gelesen. *Als PDF exportieren* öffnet eine Druckansicht des ganzen
+Buchs mit Inhaltsverzeichnis; im Druckfenster „Als PDF speichern“ wählen. Das geht auch für einzelne Seiten und die
+App-Anleitung, die im selben Buch-Format mit Suche angezeigt wird.
+
 **Versionen:** Jedes Speichern mit Änderungen hebt die vorherige Fassung auf, höchstens 3 zurück; ansehen und
 wiederherstellen per Knopf. Speichern zwei Personen gleichzeitig, wird das erkannt und nichts überschrieben.
 

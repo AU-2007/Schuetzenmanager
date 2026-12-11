@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · {{ VEREIN }}</title>
+<style>
+  /* Druck- und PDF-Ansicht: schlicht, schwarz auf weiß, jede Seite beginnt neu */
+  @page { size: A4; margin: 18mm 16mm 20mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e7e1; color: #1d221e; font: 11pt/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .bar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+         padding: 10px 16px; background: #1f4d2e; color: #fff; font-size: 15px; z-index: 2; }
+  .bar button, .bar a { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 9px; border: 0; cursor: pointer; text-decoration: none; }
+  .bar button { background: #fff; color: #1f4d2e; }
+  .bar .back { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); }
+  .sheet { max-width: 210mm; margin: 18px auto; background: #fff; padding: 18mm 16mm; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  .cover h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 6px; }
+  .cover .sub { color: #5f655f; font-size: 13pt; margin: 0 0 18px; }
+  .cover .desc { white-space: pre-line; }
+  .cover .date { color: #5f655f; font-size: 9.5pt; margin-top: 18px; }
+  .toc { margin-top: 26px; }
+  .toc h2 { font-size: 14pt; border-bottom: 2px solid #1f4d2e; padding-bottom: 4px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; }
+  .toc li { display: flex; gap: 10px; padding: 3px 0; border-bottom: 1px dotted #ccc; }
+  .toc li.ch { font-weight: 700; margin-top: 8px; }
+  .toc li.pg { padding-left: 22px; }
+  .toc .n { min-width: 2.6em; color: #5f655f; font-variant-numeric: tabular-nums; }
+  .chapter { break-before: page; page-break-before: always; padding-top: 30mm; }
+  .chapter h1 { font-size: 22pt; margin: 0; }
+  .chapter .n { color: #2d6b41; font-size: 14pt; }
+  .page { break-before: page; page-break-before: always; }
+  .page:first-of-type.single { break-before: auto; }
+  .page header { border-bottom: 2px solid #1f4d2e; margin-bottom: 12px; padding-bottom: 6px; }
+  .page header .crumb { color: #5f655f; font-size: 9pt; }
+  .page header h1 { font-size: 17pt; margin: 2px 0 0; }
+  .md h2 { font-size: 13.5pt; margin: 1.2em 0 .4em; border-bottom: 1px solid #ddd; padding-bottom: 2px; break-after: avoid; }
+  .md h3 { font-size: 12pt; margin: 1.1em 0 .3em; break-after: avoid; }
+  .md h4, .md h5 { font-size: 11pt; margin: 1em 0 .3em; }
+  .md p { margin: .5em 0; }
+  .md ul, .md ol { margin: .4em 0; padding-left: 22px; }
+  .md li.task { list-style: none; margin-left: -18px; }
+  .md blockquote { margin: .7em 0; padding: 6px 12px; border-left: 4px solid #b8892b; background: #fbf0d3; }
+  .md blockquote p { margin: .2em 0; }
+  .md code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; background: #f4f2ec; padding: 0 3px; border-radius: 3px; }
+  .md pre { background: #f4f2ec; padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; font-size: 9.5pt; }
+  .md table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin: .6em 0; }
+  .md th, .md td { border: 1px solid #cfcabd; padding: 4px 6px; text-align: left; vertical-align: top; }
+  .md th { background: #f4f2ec; }
+  .md tr, .md img, .md blockquote, .md pre { break-inside: avoid; }
+  .md img { max-width: 100%; height: auto; }
+  .md a { color: #1d221e; }
+  .md .tip { color: #5f655f; border-left: 3px solid #2d6b41; padding-left: 8px; }
+  .md .md-table { overflow: visible; }
+  @media print {
+    body { background: #fff; }
+    .bar { display: none; }
+    .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+    .md a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; color: #5f655f; }
+  }
+  @media (max-width: 700px) { .sheet { padding: 16px; margin: 0; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span>Im Druckfenster bei „Ziel“ bzw. „Drucker“ <b>„Als PDF speichern“</b> wählen.</span>
+  <span><button type="button" class="back" onclick="history.back()">Zurück</button> <button type="button" onclick="window.print()">Drucken / Als PDF speichern</button></span>
+</div>
+<div class="sheet">
+  {% if toc %}
+  <section class="cover">
+    <h1>{{ title }}</h1>
+    <p class="sub">{{ VEREIN }} · {{ subtitle }}</p>
+    {% if description %}<p class="desc">{{ description }}</p>{% endif %}
+    <nav class="toc"><h2>Inhaltsverzeichnis</h2><ol>
+      {% for it in items %}<li class="{{ 'ch' if it.chapter_head else ('pg' if it.chapter else '') }}"><span class="n">{{ it.num }}</span><span>{{ it.title }}</span></li>{% endfor %}
+    </ol></nav>
+    <p class="date">Stand: {{ today|datum }}</p>
+  </section>
+  {% endif %}
+  {% for it in items %}
+    {% if it.chapter_head %}
+    <section class="chapter"><div class="n">Kapitel {{ it.num }}</div><h1>{{ it.title }}</h1></section>
+    {% else %}
+    <article class="page{{ ' single' if not toc }}">
+      <header>
+        <div class="crumb">{{ subtitle }}{% if it.chapter %} / {{ it.chapter }}{% endif %}{% if it.updated %} · Stand {{ it.updated[:10]|datum }}{% endif %}</div>
+        <h1>{% if it.num %}{{ it.num }} {% endif %}{{ it.title }}</h1>
+      </header>
+      <div class="md">{{ it.html }}</div>
+    </article>
+    {% endif %}
+  {% endfor %}
+</div>
+<script>
+  // Druckfenster öffnen, sobald alle Bilder geladen sind
+  window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });
+</script>
+</body>
+</html>

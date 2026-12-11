@@ -6,9 +6,12 @@
     <h1>Anleitungen</h1>
     <p class="muted doc-lead">Handbücher und Anleitungen des Vereins. Du siehst die Bücher, die für dich freigegeben sind.</p>
   </div>
-  {% if me.role == 'admin' %}<a class="btn primary" href="{{ url_for('doc_book_new') }}">{{ ico('plus') }} Neues Buch</a>{% endif %}
+  {% if me.role == 'admin' %}<div class="doc-actions">
+    {% if nav.books|length > 1 %}<button type="button" class="btn" data-ord-open="books-ord">{{ ico('order') }} Bücher ordnen</button>{% endif %}
+    <a class="btn primary" href="{{ url_for('doc_book_new') }}">{{ ico('plus') }} Neues Buch</a></div>{% endif %}
 </div>
 
+<div id="books-view">
 <div class="doc-books">
   <a class="card doc-book-card" href="{{ url_for('help_app') }}">
     <span class="doc-book-icon">{{ ico('phone') }}</span>
@@ -32,6 +35,22 @@
 </div>
 {% if not nav.books and me.role == 'admin' %}
   <p class="muted">Noch keine eigenen Bücher. Lege z. B. „Netzwerk & IT“, „Meyton“ oder „DISAG“ an.</p>
+{% endif %}
+
+</div>
+{% if me.role == 'admin' and nav.books|length > 1 %}
+<div class="ord" id="books-ord" hidden data-url="{{ url_for('doc_books_order') }}" data-mode="books" data-back="books-view">
+  <div class="ord-bar card">
+    <span>{{ ico('order') }}<b>Bücher ordnen</b><span class="muted small">Bücher ziehen oder mit den Pfeilen verschieben. Die App-Anleitung steht immer oben.</span></span>
+    <span class="ord-bar-btns"><button type="button" class="btn small-btn" data-ord-cancel>Abbrechen</button><button type="button" class="btn primary small-btn" data-ord-save>Reihenfolge speichern</button></span>
+  </div>
+  <div class="ord-group" data-chapter="">
+    <ul class="ord-list">{% for b in nav.books %}<li class="ord-item" draggable="true" data-id="{{ b.id }}">
+      <span class="ord-grip" aria-hidden="true">{{ ico('grip') }}</span>{{ ico('book') }}<span class="ord-title">{{ b.title }}</span>
+      <span class="ord-btns"><button type="button" class="ord-mv" data-mv="-1" aria-label="{{ b.title }} nach oben">{{ ico('up') }}</button><button type="button" class="ord-mv" data-mv="1" aria-label="{{ b.title }} nach unten">{{ ico('down') }}</button></span></li>{% endfor %}</ul>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/handbuch-ordnen.js') }}"></script>
 {% endif %}
 
 {% if recent %}
