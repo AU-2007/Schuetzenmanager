@@ -3484,6 +3484,21 @@ def topo_layout(nodes):
     return boxes, lines, width, height
 
 
+def topo_tree(boxes):
+    """Gezeichnete Knoten -> verschachtelte Liste für die schmale Ansicht (gleiche Reihenfolge wie die Zeichnung)."""
+    items = {b["id"]: dict(b, children=[]) for b in boxes}
+    roots = []
+    for b in boxes:                                   # boxes sind schon in Baum-Reihenfolge
+        it = items[b["id"]]
+        par = "inet" if b["kind"] == "gateway" and not b.get("parent") and "inet" in items else b.get("parent")
+        if b["id"] != "inet" and par in items:
+            items[par]["children"].append(it)
+        else:
+            roots.append(it)
+    roots.sort(key=lambda r: r["kind"] != "internet")
+    return roots
+
+
 @app.route("/anleitungen/seite/<int:pid>/topologie")
 @login_required
 def doc_topology(pid):
@@ -3499,6 +3514,7 @@ def doc_topology(pid):
     boxes, lines, width, height = topo_layout(nodes) if nodes else ([], [], 0, 0)
     counts = {k: sum(1 for n in nodes if n.get("kind") == k) for k in ("gateway", "switch", "ap", "client")}
     return render_template("handbuch_topologie.html", nav=doc_nav(book, page, []), book=book, page=page, boxes=boxes,
+                           tree=topo_tree(boxes),
                            lines=lines, width=width, height=height, at=topo.get("at"), counts=counts,
                            W=TOPO_W, H=TOPO_H, can_edit=doc_can_edit(book))
 

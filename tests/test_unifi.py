@@ -136,6 +136,7 @@ check("<svg class=\"topo\"" in t and "Cloud Schützenhaus" in t and "Switch - Co
 check("Internet" in t and "k-gateway" in t and "k-switch off" not in t and "off\"" in t, "gateway, internet and offline switch")
 check("Handy Anton" not in t and "Gast-Laptop" not in t and "&lt;b&gt;Böse" in t and "<b>Böse" not in t, "filtered and escaped")
 check(re.search(r'class="topo-port"[^>]*>1<', t), "port labels")
+check('class="topo-tree card"' in t and 'data-view="liste"' in t and "Einpassen" in t and "Port 1</span>" in t, "list view and zoom tools")
 check(mf.get(f"/anleitungen/seite/{pid}/topologie").status_code == 404, "book rights apply")
 check(adm.get(f"/anleitungen/seite/999999/topologie").status_code == 404, "unknown page")
 check("Topologie ansehen" in txt(adm.get(f"/anleitungen/seite/{pid}")), "link on live page")

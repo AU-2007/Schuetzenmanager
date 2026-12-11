@@ -1,6 +1,7 @@
 {% extends "handbuch_layout.html" %}
 {% block title %}Topologie · {{ page.title }}{% endblock %}
 {% block doc %}
+{% set KIND = {'internet': 'Internet', 'gateway': 'Gateway', 'switch': 'Switch', 'ap': 'Access Point', 'client': 'Endgerät'} %}
 <nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a> / <a href="{{ url_for('doc_book', bid=book.id) }}">{{ book.title }}</a> / <a href="{{ url_for('doc_page', pid=page.id) }}">{{ page.title }}</a></nav>
 <div class="doc-page-head">
   <h1>Topologie</h1>
@@ -12,26 +13,108 @@
 {% if not boxes %}
 <p class="muted">Noch keine Daten. Die Ansicht entsteht beim nächsten UniFi-Abgleich.</p>
 {% else %}
-<p class="muted small doc-meta">Stand {{ at }} · {{ counts.gateway }} Gateway · {{ counts.switch }} Switch{{ 'es' if counts.switch != 1 }} · {{ counts.ap }} Access Point{{ 's' if counts.ap != 1 }} · {{ counts.client }} Endgeräte (wie auf der Live-Seite gefiltert). Zahlen an den Linien sind die Switch-Ports. Mit der Maus auf ein Gerät zeigen für Details.</p>
-<div class="topo-legend small">
-  <span><i class="k-gateway"></i>Gateway</span><span><i class="k-switch"></i>Switch</span><span><i class="k-ap"></i>Access Point</span><span><i class="k-client"></i>Endgerät</span><span><i class="k-off"></i>offline</span>
+<p class="muted small doc-meta">Stand {{ at }} · {{ counts.gateway }} Gateway · {{ counts.switch }} Switch{{ 'es' if counts.switch != 1 }} · {{ counts.ap }} Access Point{{ 's' if counts.ap != 1 }} · {{ counts.client }} Endgeräte (wie auf der Live-Seite gefiltert). Zahlen an den Linien sind die Switch-Ports.</p>
+
+<div class="topo-bar-top">
+  <div class="topo-legend small">
+    <span><i class="k-gateway"></i>Gateway</span><span><i class="k-switch"></i>Switch</span><span><i class="k-ap"></i>Access Point</span><span><i class="k-client"></i>Endgerät</span><span><i class="k-off"></i>offline</span>
+  </div>
+  <div class="topo-tools" role="group" aria-label="Ansicht">
+    <button type="button" class="btn small-btn" data-view="plan" aria-pressed="false">Plan</button>
+    <button type="button" class="btn small-btn" data-view="liste" aria-pressed="false">Liste</button>
+    <span class="topo-zoom">
+      <button type="button" class="btn small-btn" data-zoom="-1" aria-label="Verkleinern">−</button>
+      <button type="button" class="btn small-btn" data-zoom="0" title="An die Breite anpassen">Einpassen</button>
+      <button type="button" class="btn small-btn" data-zoom="1" aria-label="Vergrößern">+</button>
+    </span>
+  </div>
 </div>
-<div class="topo-wrap card">
-  <svg class="topo" viewBox="-1 -1 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" role="img" aria-label="Netzwerk-Topologie">
-    {% for l in lines %}
-    <path class="topo-line" d="{{ l.d }}"/>
-    {% if l.port %}<text class="topo-port" x="{{ l.px }}" y="{{ l.py }}">{{ l.port }}</text>{% endif %}
-    {% endfor %}
-    {% for b in boxes %}{% set w = b.w or W %}
-    <g class="topo-node k-{{ b.kind }}{{ ' off' if not b.online }}" transform="translate({{ b.x }},{{ b.y }})">
-      <title>{{ b.name }}{% if b.model %} ({{ b.model }}){% endif %}{% if b.ip %}&#10;IP {{ b.ip }}{% endif %}{% if b.mac %}&#10;MAC {{ b.mac }}{% endif %}{% if b.net %}&#10;Netz {{ b.net }}{% endif %}{% if b.port %}&#10;Port {{ b.port }}{% endif %}{% if b.poe %}&#10;PoE {{ '%.1f'|format(b.poe) }} W{% endif %}{% if b.state %}&#10;{{ b.state }}{% endif %}</title>
-      <rect width="{{ w }}" height="{{ H }}" rx="9"/>
-      <rect class="topo-bar" width="6" height="{{ H }}" rx="3"/>
-      <text class="topo-name" x="16" y="23">{{ b.name|truncate(23 if w == W else 19, True, '…', 0) }}</text>
-      <text class="topo-sub" x="16" y="42">{% if b.kind == 'internet' %}über das Gateway{% else %}{{ b.ip or b.model or b.mac }}{% if not b.online %} · {{ b.state }}{% endif %}{% endif %}</text>
-    </g>
-    {% endfor %}
-  </svg>
+
+<div id="topo" class="topo-view" data-view="auto">
+  {# ---------- Plan (Zeichnung) ---------- #}
+  <div class="topo-wrap card">
+    <svg class="topo" viewBox="-1 -1 {{ width }} {{ height }}" width="{{ width }}" height="{{ height }}" data-w="{{ width }}" data-h="{{ height }}" role="img" aria-label="Netzwerk-Topologie">
+      {% for l in lines %}
+      <path class="topo-line" d="{{ l.d }}"/>
+      {% if l.port %}<text class="topo-port" x="{{ l.px }}" y="{{ l.py }}">{{ l.port }}</text>{% endif %}
+      {% endfor %}
+      {% for b in boxes %}{% set w = b.w or W %}
+      <g class="topo-node k-{{ b.kind }}{{ ' off' if not b.online }}" transform="translate({{ b.x }},{{ b.y }})" tabindex="0" data-id="{{ b.id }}">
+        <title>{{ b.name }}{% if b.ip %} · {{ b.ip }}{% endif %}</title>
+        <rect width="{{ w }}" height="{{ H }}" rx="9"/>
+        <rect class="topo-bar" width="6" height="{{ H }}" rx="3"/>
+        <text class="topo-name" x="16" y="23">{{ b.name|truncate(23 if w == W else 19, True, '…', 0) }}</text>
+        <text class="topo-sub" x="16" y="42">{% if b.kind == 'internet' %}über das Gateway{% else %}{{ b.ip or b.model or b.mac }}{% if not b.online %} · {{ b.state }}{% endif %}{% endif %}</text>
+      </g>
+      {% endfor %}
+    </svg>
+  </div>
+  <div class="topo-detail card small" id="topo-detail" hidden></div>
+
+  {# ---------- Liste (schmale Bildschirme) ---------- #}
+  {% macro row(n) %}
+    <div class="topo-item k-{{ n.kind }}{{ ' off' if not n.online }}" id="li-{{ n.id }}">
+      <div class="topo-item-head">
+        <b>{{ n.name }}</b>
+        {% if n.port %}<span class="chip">Port {{ n.port }}</span>{% endif %}
+        {% if not n.online %}<span class="pill av-nein">{{ n.state or 'offline' }}</span>{% endif %}
+      </div>
+      <div class="topo-item-sub muted">
+        {{ KIND[n.kind] }}{% if n.model %} · {{ n.model }}{% endif %}{% if n.ip %} · <span class="mono">{{ n.ip }}</span>{% endif %}{% if n.net %} · {{ n.net }}{% endif %}{% if n.poe %} · PoE {{ '%.1f'|format(n.poe)|replace('.', ',') }} W{% endif %}
+      </div>
+    </div>
+    {% if n.children %}<ul>{% for c in n.children %}<li>{{ row(c) }}</li>{% endfor %}</ul>{% endif %}
+  {% endmacro %}
+  <ul class="topo-tree card">{% for n in tree %}<li>{{ row(n) }}</li>{% endfor %}</ul>
 </div>
+
+<script>
+(function () {
+  var view = document.getElementById('topo'), svg = view.querySelector('svg.topo'), wrap = view.querySelector('.topo-wrap');
+  var W = +svg.dataset.w, H = +svg.dataset.h, KEY = 'topologie-ansicht', scale = 1;
+  // Ansicht: automatisch (schmal = Liste), oder gemerkte Wahl
+  function setView(v, save) {
+    view.dataset.view = v;
+    document.querySelectorAll('[data-view]').forEach(function (b) { if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', b.dataset.view === v); });
+    document.querySelector('.topo-zoom').hidden = v === 'liste';
+    if (save) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+    if (v !== 'liste') fit(false);
+  }
+  function apply() { svg.setAttribute('width', Math.round(W * scale)); svg.setAttribute('height', Math.round(H * scale)); }
+  function fit(force) {
+    var avail = wrap.clientWidth - 28;
+    if (avail <= 0) return;
+    if (force || W > avail) scale = Math.max(0.35, Math.min(1.5, avail / W));
+    if (!force && scale < 0.6) scale = 0.6;            // lesbar halten, Rest per Wischen
+    apply();
+  }
+  document.querySelectorAll('button[data-view]').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view, true); }); });
+  document.querySelectorAll('button[data-zoom]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var z = +b.dataset.zoom;
+      if (z === 0) { fit(true); return; }
+      scale = Math.max(0.35, Math.min(2.5, scale * (z > 0 ? 1.25 : 0.8))); apply();
+    });
+  });
+  // Antippen/Klicken eines Geräts: Details unter der Zeichnung (statt Maus-Tooltip, geht auch am Handy)
+  var detail = document.getElementById('topo-detail');
+  function show(g) {
+    var li = document.getElementById('li-' + g.dataset.id);
+    if (!li) return;
+    view.querySelectorAll('.topo-node.sel').forEach(function (x) { x.classList.remove('sel'); });
+    g.classList.add('sel');
+    detail.innerHTML = '';
+    detail.appendChild(li.cloneNode(true)).removeAttribute('id');
+    detail.hidden = false;
+  }
+  view.querySelectorAll('.topo-node').forEach(function (g) {
+    g.addEventListener('click', function () { show(g); });
+    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(g); } });
+  });
+  var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
+  setView(saved || (window.matchMedia('(max-width: 700px)').matches ? 'liste' : 'plan'), false);
+  var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { if (view.dataset.view !== 'liste') fit(false); }, 150); });
+})();
+</script>
 {% endif %}
 {% endblock %}
