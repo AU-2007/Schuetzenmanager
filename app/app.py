@@ -561,6 +561,9 @@ MIGRATIONS = [
     ("doc_pages", "rev", "INTEGER NOT NULL DEFAULT 1"),      # Handbuch: zählt jedes Speichern
     ("doc_files", "kind", "TEXT NOT NULL DEFAULT 'bild'"),
     ("doc_files", "info", "TEXT NOT NULL DEFAULT ''"),
+    ("doc_pages", "sync", "TEXT NOT NULL DEFAULT ''"),          # 'unifi' = wird automatisch aus UniFi erzeugt
+    ("doc_revisions", "pinned", "INTEGER NOT NULL DEFAULT 0"),  # 1 = von Hand angelegte Sicherung (wird nie automatisch gelöscht)
+    ("doc_revisions", "note", "TEXT NOT NULL DEFAULT ''"),
 ]
 RIDE_MODES = {"fahrer": "Ich fahre", "mitfahrer": "Brauche Mitfahrt", "selbst": "Eigene Anreise"}
 
@@ -1597,6 +1600,10 @@ def _push_loop():
             run_reminders()
         except Exception:
             app.logger.exception("Erinnerungen")
+        try:
+            unifi_nightly()                 # Handbuch: Live-Stand Netzwerk einmal am Abend
+        except Exception:
+            app.logger.exception("UniFi-Abgleich")
         time.sleep(600)
 
 
@@ -2534,6 +2541,8 @@ DOC_ZIP_MAX_FILES = 2000            # Einträge in einem ZIP-Anhang
 DOC_ZIP_MAX_UNPACKED = 500 * 1024 * 1024   # entpackt höchstens (Schutz vor ZIP-Bomben)
 DOC_ZIP_MAX_RATIO = 200             # Kompressionsrate je Eintrag
 DOC_REV_KEEP = 3             # so viele frühere Fassungen je Seite aufheben (älteste fällt weg)
+DOC_REV_KEEP_SYNC = 30       # automatisch erzeugte Seiten (UniFi-Abgleich): einen Monat zurück
+DOC_PINNED_MAX = 50          # von Hand angelegte Sicherungen je Seite
 DOC_BODY_MAX = 200_000       # Zeichen je Seite
 DOC_IMG_MAX_SIDE = 2400      # größere Bilder werden verkleinert
 DOC_IMG_TYPES = {"png", "jpg", "jpeg", "webp", "gif"}
@@ -2654,12 +2663,15 @@ def doc_touch_book(bid):
     ex("UPDATE doc_books SET updated=? WHERE id=?", (doc_now(), bid))
 
 
-def doc_add_revision(page):
-    """Aktuelle Fassung als Version aufheben, nur die letzten DOC_REV_KEEP behalten."""
-    ex("INSERT INTO doc_revisions (page_id, title, body, tags, created, user_id) VALUES (?,?,?,?,?,?)",
-       (page["id"], page["title"], page["body"], page["tags"], page["updated"], page["updated_by"]))
-    ex("""DELETE FROM doc_revisions WHERE page_id=? AND id NOT IN
-          (SELECT id FROM doc_revisions WHERE page_id=? ORDER BY id DESC LIMIT ?)""", (page["id"], page["id"], DOC_REV_KEEP))
+def doc_add_revision(page, note="", pinned=0, user_id=None, created=None):
+    """Fassung aufheben. Automatische Versionen: nur die letzten DOC_REV_KEEP (UniFi-Seite: DOC_REV_KEEP_SYNC);
+    von Hand angelegte Sicherungen (pinned) bleiben, bis jemand sie löscht."""
+    ex("INSERT INTO doc_revisions (page_id, title, body, tags, created, user_id, pinned, note) VALUES (?,?,?,?,?,?,?,?)",
+       (page["id"], page["title"], page["body"], page["tags"], created or page["updated"],
+        user_id if pinned else page["updated_by"], pinned, note))
+    keep = DOC_REV_KEEP_SYNC if page["sync"] else DOC_REV_KEEP
+    ex("""DELETE FROM doc_revisions WHERE page_id=? AND pinned=0 AND id NOT IN
+          (SELECT id FROM doc_revisions WHERE page_id=? AND pinned=0 ORDER BY id DESC LIMIT ?)""", (page["id"], page["id"], keep))
 
 
 def doc_nav(book=None, page=None, toc=None, app=None, app_page=None):
@@ -3111,10 +3123,36 @@ def doc_page_delete(pid):
 def doc_revisions(pid):
     page = doc_page_or_404(pid)
     doc_need_edit(doc_book_or_404(page["book_id"]))
-    revs = q("""SELECT r.id, r.title, r.created, length(r.body) chars, u.name user_name FROM doc_revisions r
-                LEFT JOIN users u ON u.id=r.user_id WHERE r.page_id=? ORDER BY r.id DESC""", (pid,))
+    revs = q("""SELECT r.id, r.title, r.created, r.pinned, r.note, length(r.body) chars, u.name user_name FROM doc_revisions r
+                LEFT JOIN users u ON u.id=r.user_id WHERE r.page_id=? ORDER BY r.pinned DESC, r.id DESC""", (pid,))
     return render_template("handbuch_revisions.html", nav=doc_nav(doc_book_or_404(page["book_id"]), page), page=page,
-                           revs=revs, rev=None)
+                           revs=revs, rev=None, keep=DOC_REV_KEEP_SYNC if page["sync"] else DOC_REV_KEEP)
+
+
+@app.route("/anleitungen/seite/<int:pid>/sicherung", methods=["POST"])
+@login_required
+def doc_backup_create(pid):
+    """Aktuellen Stand der Seite als benannte Sicherung aufheben (wird nicht automatisch gelöscht)."""
+    page = doc_page_or_404(pid)
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    if q("SELECT COUNT(*) n FROM doc_revisions WHERE page_id=? AND pinned=1", (pid,), one=True)["n"] >= DOC_PINNED_MAX:
+        flash(f"Höchstens {DOC_PINNED_MAX} Sicherungen je Seite. Bitte eine alte löschen.", "error")
+    else:
+        note = doc_text("note", 120) or "Sicherung"
+        doc_add_revision(page, note=note, pinned=1, user_id=current_user()["id"], created=doc_now())
+        flash(f"Sicherung „{note}“ angelegt.", "ok")
+    return redirect(url_for("doc_revisions", pid=pid))
+
+
+@app.route("/anleitungen/version/<int:rid>/loeschen", methods=["POST"])
+@login_required
+def doc_revision_delete(rid):
+    rev = q("SELECT id, page_id FROM doc_revisions WHERE id=?", (rid,), one=True) or abort(404)
+    page = doc_page_or_404(rev["page_id"])
+    doc_need_edit(doc_book_or_404(page["book_id"]))
+    ex("DELETE FROM doc_revisions WHERE id=?", (rid,))
+    flash("Version gelöscht.", "ok")
+    return redirect(url_for("doc_revisions", pid=page["id"]))
 
 
 @app.route("/anleitungen/version/<int:rid>")
@@ -3255,6 +3293,148 @@ def doc_file(fid, _name=None):
     resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     resp.headers["Cache-Control"] = "private, max-age=86400"
     return resp
+
+
+# ---- UniFi-Abgleich: Seite „Live-Stand Netzwerk“ jeden Abend automatisch aus UniFi (nur lesend)
+import unifi_sync as UNI
+
+UNIFI_KEYS = ("unifi_url", "unifi_key", "unifi_verify", "unifi_site", "unifi_nets", "unifi_wired", "unifi_noguest",
+              "unifi_hour", "unifi_book", "unifi_page", "unifi_on")
+
+
+def set_setting(key, value, conn=None):
+    c = conn or db()
+    c.execute("INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+    c.commit()
+
+
+def unifi_cfg():
+    rows = {r["key"]: r["value"] for r in q(f"SELECT key, value FROM settings WHERE key IN ({','.join('?' * len(UNIFI_KEYS))})",
+                                             UNIFI_KEYS)}
+    return {"url": rows.get("unifi_url", ""), "key": rows.get("unifi_key", ""), "verify": rows.get("unifi_verify", "1") == "1",
+            "site": rows.get("unifi_site", ""), "nets": rows.get("unifi_nets", ""), "wired": rows.get("unifi_wired", "1") == "1",
+            "noguest": rows.get("unifi_noguest", "1") == "1", "hour": doc_int(rows.get("unifi_hour", "21"), 21) % 24,
+            "book": doc_int(rows.get("unifi_book", ""), 0), "page": doc_int(rows.get("unifi_page", ""), 0),
+            "on": rows.get("unifi_on", "0") == "1"}
+
+
+def unifi_status():
+    try:
+        return json.loads(setting("unifi_status", "{}") or "{}")
+    except ValueError:
+        return {}
+
+
+def run_unifi_sync():
+    """Daten holen und die Live-Seite schreiben. Gibt (ok, Meldung) zurück und merkt sich das Ergebnis."""
+    cfg = unifi_cfg()
+    now = doc_now()
+    try:
+        book = q("SELECT * FROM doc_books WHERE id=?", (cfg["book"],), one=True)
+        if not book:
+            raise UNI.SyncError("Bitte zuerst ein Buch für die Live-Seite auswählen.")
+        nets = UNI.parse_networks(cfg["nets"])
+        data = UNI.fetch(cfg["url"], cfg["key"], cfg["verify"], cfg["site"])
+        stamp = datetime.now().strftime("%d.%m.%Y, %H:%M Uhr")
+        body = UNI.build_markdown(data, nets, cfg["wired"], cfg["noguest"], stamp, cfg["hour"])
+        page = q("SELECT * FROM doc_pages WHERE id=? AND sync='unifi'", (cfg["page"],), one=True) if cfg["page"] else None
+        if page and page["book_id"] != book["id"]:
+            ex("UPDATE doc_pages SET book_id=?, chapter_id=NULL WHERE id=?", (book["id"], page["id"]))
+        if not page:
+            sort = q("SELECT COALESCE(MAX(sort), 0) + 10 n FROM doc_pages WHERE book_id=? AND chapter_id IS NULL",
+                     (book["id"],), one=True)["n"]
+            pid = ex("""INSERT INTO doc_pages (book_id, title, body, tags, sort, created, updated, sync)
+                        VALUES (?,?,?,?,?,?,?, 'unifi')""", (book["id"], "Live-Stand Netzwerk", body, "UniFi, IP, MAC, Ports, Live",
+                                                              sort, now, now))
+            set_setting("unifi_page", str(pid))
+        else:
+            # Version nur, wenn sich mehr als die Uhrzeit geändert hat
+            strip = lambda t: re.sub(r"\(Stand: [^)]*\)", "", t or "")
+            if strip(page["body"]) != strip(body):
+                doc_add_revision(page)
+                ex("UPDATE doc_pages SET body=?, updated=?, updated_by=NULL, rev=rev+1 WHERE id=?", (body, now, page["id"]))
+            else:
+                ex("UPDATE doc_pages SET body=? WHERE id=?", (body, page["id"]))
+        doc_touch_book(book["id"])
+        n_dev = len(data["devices"])
+        msg = f"Abgleich erfolgreich: {n_dev} Netzwerkgeräte aus Site „{data['site']}“."
+        ok = True
+    except UNI.SyncError as e:
+        msg, ok = str(e), False
+    except Exception:
+        app.logger.exception("UniFi-Abgleich")
+        msg, ok = "Unerwarteter Fehler beim Abgleich (steht im Fehlerprotokoll).", False
+    set_setting("unifi_status", json.dumps({"at": now, "ok": ok, "msg": msg}, ensure_ascii=False))
+    return ok, msg
+
+
+def unifi_nightly(now=None):
+    """Aus dem Hintergrund-Thread: einmal am Tag ab der eingestellten Stunde. Mehrere Server-Prozesse: nur einer gewinnt."""
+    now = now or datetime.now()
+    with app.app_context():
+        cfg = unifi_cfg()
+        if not cfg["on"] or now.hour < cfg["hour"]:
+            return False
+        today = now.date().isoformat()
+        conn = db()
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('unifi_last_day', '')")
+        won = conn.execute("UPDATE settings SET value=? WHERE key='unifi_last_day' AND value<?", (today, today)).rowcount == 1
+        conn.commit()
+        if won:
+            run_unifi_sync()
+        return won
+
+
+@app.route("/anleitungen/unifi", methods=["GET", "POST"])
+@admin_required
+def doc_unifi():
+    cfg = unifi_cfg()
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        if action in ("save", "test", "sync"):
+            url = (request.form.get("url") or "").strip()[:300]
+            key = (request.form.get("key") or "").strip()[:300]
+            nets = (request.form.get("nets") or "").replace("\r", "")[:3000]
+            try:
+                if url:
+                    UNI.check_url(url)
+                UNI.parse_networks(nets)
+            except UNI.SyncError as e:
+                flash(str(e), "error")
+                return redirect(url_for("doc_unifi"))
+            book = doc_int(request.form.get("book"), 0)
+            if book and not q("SELECT 1 FROM doc_books WHERE id=?", (book,), one=True):
+                book = 0
+            conn = db()
+            for k, v in (("unifi_url", url), ("unifi_verify", "1" if request.form.get("verify") else "0"),
+                         ("unifi_site", (request.form.get("site") or "").strip()[:100]), ("unifi_nets", nets),
+                         ("unifi_wired", "1" if request.form.get("wired") else "0"),
+                         ("unifi_noguest", "1" if request.form.get("noguest") else "0"),
+                         ("unifi_hour", str(doc_int(request.form.get("hour"), 21) % 24)), ("unifi_book", str(book or "")),
+                         ("unifi_on", "1" if request.form.get("on") else "0")):
+                set_setting(k, v, conn)
+            if key:                                         # leer lassen = alten Schlüssel behalten
+                set_setting("unifi_key", key, conn)
+            if action == "test":
+                try:
+                    c = unifi_cfg()
+                    data = UNI.fetch(c["url"], c["key"], c["verify"], c["site"])
+                    flash(f"Verbindung klappt: Site „{data['site']}“, {len(data['devices'])} Netzwerkgeräte, "
+                          f"{len(data['clients'])} verbundene Geräte insgesamt.", "ok")
+                except UNI.SyncError as e:
+                    flash(f"Verbindung klappt nicht: {e}", "error")
+            elif action == "sync":
+                ok, msg = run_unifi_sync()
+                flash(msg, "ok" if ok else "error")
+            else:
+                flash("Einstellungen gespeichert.", "ok")
+        elif action == "forget":
+            set_setting("unifi_key", "")
+            flash("API-Schlüssel gelöscht.", "ok")
+        return redirect(url_for("doc_unifi"))
+    page = q("SELECT id, title FROM doc_pages WHERE id=? AND sync='unifi'", (cfg["page"],), one=True) if cfg["page"] else None
+    return render_template("handbuch_unifi.html", nav=doc_nav(), cfg=cfg, status=unifi_status(), live=page,
+                           books=q("SELECT id, title, visible FROM doc_books ORDER BY sort, id"), VIS=DOC_VIS)
 
 
 # ---- PDF: Import (Text wird zur Seite, PDF bleibt als Anhang) und Export (Druckansicht -> "Als PDF speichern")

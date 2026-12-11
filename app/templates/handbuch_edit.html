@@ -24,6 +24,7 @@
 
   {% if conflict %}<div class="flash error">Diese Seite hat inzwischen {{ conflict }} gespeichert. Dein Text ist unten noch da.
     <a href="{{ url_for('doc_page', pid=page.id) }}" target="_blank" rel="noopener">Aktuelle Fassung in neuem Tab ansehen</a>, vergleichen und dann erneut speichern.</div>{% endif %}
+  {% if page and page.sync == 'unifi' %}<div class="flash info">Diese Seite wird jeden Abend aus UniFi neu geschrieben. Eigene Änderungen gehen beim nächsten Abgleich verloren; eigene Texte bitte auf eine andere Seite schreiben.</div>{% endif %}
   <div class="flash info" id="ed-draft" hidden>Hier gibt es eine nicht gespeicherte Fassung vom <span data-when></span>.
     <button type="button" class="btn small-btn primary" data-restore>Wiederherstellen</button>
     <button type="button" class="btn small-btn" data-discard>Verwerfen</button></div>

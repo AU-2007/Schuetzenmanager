@@ -112,6 +112,31 @@ App-Anleitung, die im selben Buch-Format mit Suche angezeigt wird.
 **Versionen:** Jedes Speichern mit Änderungen hebt die vorherige Fassung auf, höchstens 3 zurück; ansehen und
 wiederherstellen per Knopf. Speichern zwei Personen gleichzeitig, wird das erkannt und nichts überschrieben.
 
+**Sicherungen:** Unter *Versionen* legt jeder, der die Seite bearbeiten darf, eine **Sicherung mit Namen** an
+(z. B. „Stand vor Umbau Mai“). Sicherungen werden nie automatisch gelöscht (bis 50 je Seite), lassen sich jederzeit
+wiederherstellen und nur von Hand löschen.
+
+### UniFi-Abgleich (Live-Stand Netzwerk)
+
+Admins finden auf der Handbuch-Übersicht *UniFi-Abgleich*. Die App holt **einmal am Abend** (Uhrzeit wählbar, 16–23 Uhr)
+Netzwerkgeräte, Ports und verbundene Geräte über die offizielle UniFi-API und schreibt sie auf die Seite
+„Live-Stand Netzwerk“ im gewählten Buch. Diese Seite behält **30 Versionen**, damit man Änderungen nachvollziehen kann;
+eine neue Version entsteht nur, wenn sich wirklich etwas geändert hat.
+
+1. In <https://unifi.ui.com> → *Settings → API Keys* einen Schlüssel erstellen.
+2. Adresse eintragen: `https://api.ui.com/v1/connector/consoles/<Konsolen-ID>/proxy/network/integration`
+   (die Konsolen-ID steht in der Adresszeile von unifi.ui.com). Über LTE ist die Konsole von außen nicht direkt
+   erreichbar, der Cloud-Weg funktioniert trotzdem. Im selben Netz geht auch `https://<IP>/proxy/network/integration`
+   (dann „Zertifikat prüfen“ ausschalten).
+3. Unter *Netzwerke* nur die Netze eintragen, die in die Doku sollen, eine Zeile je Netz: `Kameras = 192.168.40.0/24`.
+   Netze, die fehlen (z. B. internes WLAN), tauchen nicht auf. *Nur Kabel-Geräte* und *Gäste weglassen* filtern
+   WLAN-Handys und Gastzugang heraus; Teleport/VPN wird immer weggelassen.
+4. *Verbindung testen*, dann *Jetzt abgleichen*.
+
+Der Schlüssel liegt nur in der Datenbank und wird nie wieder angezeigt. Er sollte nur lesen dürfen. Die Seite selbst
+nicht von Hand bearbeiten: Der nächste Abgleich überschreibt sie (die alte Fassung bleibt als Version erhalten).
+Eigene Erklärungen gehören auf eine eigene Seite.
+
 Passwörter gehören nicht ins Handbuch, sondern in einen Passwort-Tresor.
 
 ## Zwei-Faktor-Anmeldung

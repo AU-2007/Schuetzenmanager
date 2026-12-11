@@ -1,0 +1,61 @@
+{% extends "handbuch_layout.html" %}
+{% block title %}UniFi-Abgleich · Anleitungen{% endblock %}
+{% block doc %}
+<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+<div class="doc-page-head"><h1>UniFi-Abgleich</h1>
+  {% if live %}<div class="doc-actions"><a class="btn small-btn" href="{{ url_for('doc_page', pid=live.id) }}">{{ ico('page') }} Live-Seite öffnen</a></div>{% endif %}</div>
+<p class="muted doc-lead">Jeden Abend werden Netzwerkgeräte, Ports und verbundene Geräte aus UniFi gelesen und auf die Seite „Live-Stand Netzwerk“ geschrieben. Nur lesend: an UniFi wird nichts geändert.</p>
+
+{% if status.at %}
+<div class="flash {{ 'ok' if status.ok else 'error' }}">Letzter Abgleich {{ status.at[:10]|datum }}, {{ status.at[11:16] }} Uhr: {{ status.msg }}</div>
+{% endif %}
+
+<form method="post" class="stack" style="margin-top:14px">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <section class="card stack">
+    <h2 class="doc-card-title">{{ ico('link') }}Verbindung</h2>
+    <label>Adresse der UniFi-Schnittstelle
+      <input name="url" value="{{ cfg.url }}" placeholder="https://api.ui.com/v1/connector/consoles/KONSOLEN-ID/proxy/network/integration" autocomplete="off"></label>
+    <div class="muted small">
+      <b>Konsole im Internet nicht direkt erreichbar (z. B. LTE / O2):</b> über die UniFi-Cloud,
+      <code>https://api.ui.com/v1/connector/consoles/KONSOLEN-ID/proxy/network/integration</code> mit einem API-Schlüssel aus unifi.ui.com (Site Manager → API).<br>
+      <b>App läuft im selben Netz:</b> <code>https://192.168.1.1/proxy/network/integration</code> mit einem Schlüssel aus der Network-App (Einstellungen → Integrationen).
+    </div>
+    <label>API-Schlüssel
+      <input name="key" type="password" value="" placeholder="{{ 'gespeichert – leer lassen, um ihn zu behalten' if cfg.key else 'Schlüssel einfügen' }}" autocomplete="new-password"></label>
+    <p class="muted small" style="margin:0">Der Schlüssel liegt in der Datenbank (wie das E-Mail-Passwort) und ist damit auch in Sicherungen. Am besten einen Schlüssel nur für diesen Zweck anlegen.
+      {% if cfg.key %}<button class="linkbtn small" name="action" value="forget" formnovalidate>Gespeicherten Schlüssel löschen</button>{% endif %}</p>
+    <div class="row2">
+      <label>Site <span class="muted small">(leer = die erste)</span><input name="site" value="{{ cfg.site }}" placeholder="z. B. Default"></label>
+      <label class="check" style="align-self:end"><input type="checkbox" name="verify" value="1" {{ 'checked' if cfg.verify }}> Zertifikat prüfen (bei der Cloud immer an lassen)</label>
+    </div>
+  </section>
+
+  <section class="card stack">
+    <h2 class="doc-card-title">{{ ico('share') }}Was übernommen wird</h2>
+    <p class="muted small" style="margin:0">Netzwerkgeräte (Gateway, Switches, Access Points) und ihre Ports kommen immer. Bei den verbundenen Geräten nur die aus diesen Netzen, eins pro Zeile als <code>Name = Subnetz</code>. Leer = alle Netze.</p>
+    <textarea name="nets" rows="5" placeholder="Management = 192.168.1.0/24&#10;Meyton = 192.168.10.0/24&#10;Kameras = 192.168.40.0/24">{{ cfg.nets }}</textarea>
+    <label class="check"><input type="checkbox" name="wired" value="1" {{ 'checked' if cfg.wired }}> Nur Geräte mit Kabel (WLAN-Geräte wechseln ständig und werden weggelassen)</label>
+    <label class="check"><input type="checkbox" name="noguest" value="1" {{ 'checked' if cfg.noguest }}> Gäste weglassen</label>
+    <p class="muted small" style="margin:0">Fernzugriffe (Teleport, VPN) werden nie übernommen.</p>
+  </section>
+
+  <section class="card stack">
+    <h2 class="doc-card-title">{{ ico('history') }}Wann und wohin</h2>
+    <label class="check"><input type="checkbox" name="on" value="1" {{ 'checked' if cfg.on }}> Jeden Abend automatisch abgleichen</label>
+    <div class="row2">
+      <label>Ab Uhrzeit
+        <select name="hour">{% for h in range(16, 24) %}<option value="{{ h }}" {{ 'selected' if cfg.hour == h }}>{{ h }}:00 Uhr</option>{% endfor %}</select></label>
+      <label>In Buch
+        <select name="book"><option value="">– bitte wählen –</option>{% for b in books %}<option value="{{ b.id }}" {{ 'selected' if cfg.book == b.id }}>{{ b.title }}{{ ' (alle Mitglieder!)' if b.visible == 'alle' }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="muted small" style="margin:0">Die Seite bekommt die Rechte des Buchs. Es werden die letzten 30 Abend-Stände als Versionen aufgehoben, dazu deine eigenen Sicherungen.</p>
+  </section>
+
+  <div class="inline wrap">
+    <button class="btn primary" name="action" value="save">Speichern</button>
+    <button class="btn" name="action" value="test">Speichern und Verbindung testen</button>
+    <button class="btn" name="action" value="sync">Speichern und jetzt abgleichen</button>
+  </div>
+</form>
+{% endblock %}

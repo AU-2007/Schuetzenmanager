@@ -1142,3 +1142,12 @@ a.doc-tag:hover { text-decoration: none; border-color: var(--green-2); color: va
   .card.md { border: 0; box-shadow: none; padding: 0; }
   .md a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; color: #555; }
 }
+/* Handbuch: Sicherungen, UniFi-Seite */
+.doc-backup { margin: 12px 0; }
+.doc-backup input { flex: 1; min-width: 0; }
+.doc-backup .btn { flex: none; }
+.doc-rev { flex-wrap: wrap; }
+.doc-rev-acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.doc-rev-acts form { margin: 0; }
+.doc-sync { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-radius: 9px; background: var(--blue-soft); color: var(--blue); margin: 0 0 12px; }
+.doc-sync a { color: inherit; text-decoration: underline; }

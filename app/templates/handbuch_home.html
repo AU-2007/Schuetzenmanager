@@ -8,6 +8,7 @@
   </div>
   {% if me.role == 'admin' %}<div class="doc-actions">
     {% if nav.books|length > 1 %}<button type="button" class="btn" data-ord-open="books-ord">{{ ico('order') }} Bücher ordnen</button>{% endif %}
+    <a class="btn" href="{{ url_for('doc_unifi') }}">{{ ico('history') }} UniFi-Abgleich</a>
     <a class="btn primary" href="{{ url_for('doc_book_new') }}">{{ ico('plus') }} Neues Buch</a></div>{% endif %}
 </div>
 

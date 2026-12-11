@@ -11,10 +11,11 @@
 </div>
 <p class="muted small doc-meta">
   <span>Stand {{ page.updated[:10]|datum }}{% if page.updated_by_name %} · {{ page.updated_by_name }}{% endif %}</span>
-  {% if can_edit and revs %}<a class="doc-badge" href="{{ url_for('doc_revisions', pid=page.id) }}">{{ ico('history') }}Versionen ({{ revs }})</a>{% endif %}
+  {% if can_edit %}<a class="doc-badge" href="{{ url_for('doc_revisions', pid=page.id) }}">{{ ico('history') }}Versionen{% if revs %} ({{ revs }}){% endif %}</a>{% endif %}
   {% for t in page.tags|doc_taglist %}<a class="chip doc-tag" href="{{ url_for('doc_search', q=t) }}">{{ t }}</a>{% endfor %}
 </p>
 
+{% if page.sync == 'unifi' %}<p class="doc-sync small">{{ ico('history') }}Wird jeden Abend automatisch aus UniFi aktualisiert.{% if me.role == 'admin' %} <a href="{{ url_for('doc_unifi') }}">Einstellungen</a>{% endif %}{% if can_edit %} · <a href="{{ url_for('doc_revisions', pid=page.id) }}">Frühere Stände und Sicherungen</a>{% endif %}</p>{% endif %}
 <div class="card md doc-paper">{% if page.body.strip() %}{{ body }}{% else %}<p class="muted">Diese Seite hat noch keinen Inhalt.</p>{% endif %}</div>
 
 {% set attach = files|rejectattr('kind', 'equalto', 'bild')|list %}
