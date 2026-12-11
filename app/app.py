@@ -429,6 +429,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   created TEXT NOT NULL
 );
 -- Handbuch: Bücher -> Kapitel -> Seiten (Anleitungen, Netzwerk-Doku, Meyton, DISAG …)
+CREATE TABLE IF NOT EXISTS unifi_poe (     -- stündliche PoE-Messung je Switch-Port (UniFi-Abgleich), 30 Tage
+  at TEXT NOT NULL,
+  mac TEXT NOT NULL,
+  port INTEGER NOT NULL,
+  watts REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS unifi_poe_at ON unifi_poe(at);
 CREATE TABLE IF NOT EXISTS doc_books (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
@@ -1638,6 +1645,10 @@ def _push_loop():
             unifi_nightly()                 # Handbuch: Live-Stand Netzwerk einmal am Abend
         except Exception:
             app.logger.exception("UniFi-Abgleich")
+        try:
+            unifi_poe_hourly()              # PoE-Verbrauch stündlich messen (Durchschnitt auf der Live-Seite)
+        except Exception:
+            app.logger.exception("UniFi-PoE")
         time.sleep(600)
 
 
@@ -3370,7 +3381,11 @@ def run_unifi_sync():
         nets = UNI.parse_networks(cfg["nets"])
         data = UNI.fetch(cfg["url"], cfg["key"], cfg["verify"], cfg["site"])
         stamp = datetime.now().strftime("%d.%m.%Y, %H:%M Uhr")
-        body = UNI.build_markdown(data, nets, cfg["wired"], cfg["noguest"], stamp, cfg["hour"])
+        links = data.get("links") or {}
+        if links.get("poe"):
+            poe_store(links["poe"])
+        body = UNI.build_markdown(data, nets, cfg["wired"], cfg["noguest"], stamp, cfg["hour"],
+                                  poe_avg=poe_averages(POE_DAYS), poe_days=POE_DAYS)
         page = q("SELECT * FROM doc_pages WHERE id=? AND sync='unifi'", (cfg["page"],), one=True) if cfg["page"] else None
         if page and page["book_id"] != book["id"]:
             ex("UPDATE doc_pages SET book_id=?, chapter_id=NULL WHERE id=?", (book["id"], page["id"]))
@@ -3383,7 +3398,8 @@ def run_unifi_sync():
             set_setting("unifi_page", str(pid))
         else:
             # Version nur, wenn sich mehr als die Uhrzeit geändert hat
-            strip = lambda t: re.sub(r"\(Stand: [^)]*\)", "", t or "")
+            # (PoE-Watt ändern sich jeden Tag ein wenig, das allein ist keine neue Version)
+            strip = lambda t: re.sub(r"\d+,\d W", "", re.sub(r"\(Stand: [^)]*\)", "", t or ""))
             if strip(page["body"]) != strip(body):
                 doc_add_revision(page)
                 ex("UPDATE doc_pages SET body=?, updated=?, updated_by=NULL, rev=rev+1 WHERE id=?", (body, now, page["id"]))
@@ -3400,6 +3416,49 @@ def run_unifi_sync():
         msg, ok = "Unerwarteter Fehler beim Abgleich (steht im Fehlerprotokoll).", False
     set_setting("unifi_status", json.dumps({"at": now, "ok": ok, "msg": msg}, ensure_ascii=False))
     return ok, msg
+
+
+POE_DAYS = 7          # Durchschnitt über so viele Tage
+POE_KEEP_DAYS = 30    # Messungen so lange aufheben
+
+
+def poe_store(values, conn=None):
+    c = conn or db()
+    at = datetime.now().isoformat(timespec="seconds")
+    c.executemany("INSERT INTO unifi_poe (at, mac, port, watts) VALUES (?,?,?,?)",
+                  [(at, mac, port, w) for (mac, port), w in list(values.items())[:2000]])
+    c.execute("DELETE FROM unifi_poe WHERE at < ?", ((datetime.now() - timedelta(days=POE_KEEP_DAYS)).isoformat(),))
+    c.commit()
+
+
+def poe_averages(days):
+    since = (datetime.now() - timedelta(days=days)).isoformat()
+    return {(r["mac"], r["port"]): (r["avg"], r["mx"], r["n"])
+            for r in q("""SELECT mac, port, AVG(watts) avg, MAX(watts) mx, COUNT(*) n FROM unifi_poe
+                          WHERE at >= ? GROUP BY mac, port""", (since,))}
+
+
+def unifi_poe_hourly(now=None):
+    """Aus dem Hintergrund-Thread: höchstens einmal je Stunde die PoE-Werte messen (für den Durchschnitt)."""
+    now = now or datetime.now()
+    with app.app_context():
+        cfg = unifi_cfg()
+        if not cfg["on"] or not cfg["url"] or not cfg["key"]:
+            return False
+        slot = now.strftime("%Y-%m-%dT%H")
+        conn = db()
+        conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('unifi_poe_slot', '')")
+        won = conn.execute("UPDATE settings SET value=? WHERE key='unifi_poe_slot' AND value<?", (slot, slot)).rowcount == 1
+        conn.commit()
+        if not won:
+            return False
+        try:
+            values = UNI.poe_sample(cfg["url"], cfg["key"], cfg["verify"], cfg["site"])
+        except UNI.SyncError:
+            return False
+        if values:
+            poe_store(values, conn)
+        return bool(values)
 
 
 def unifi_nightly(now=None):

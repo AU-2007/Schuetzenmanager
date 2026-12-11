@@ -137,7 +137,7 @@ def port_links(c, site):
     dev = dev.get("data") if isinstance(dev, dict) else None
     if not isinstance(sta, list) or not isinstance(dev, list):
         return None
-    clients, devices, names = {}, {}, {}
+    clients, devices, names, poe, uplink_ports = {}, {}, {}, {}, {}
     for x in sta:
         if isinstance(x, dict) and _mac(x.get("mac")) and _mac(x.get("sw_mac")) and isinstance(x.get("sw_port"), int):
             clients[_mac(x["mac"])] = (_mac(x["sw_mac"]), x["sw_port"])
@@ -148,10 +148,42 @@ def port_links(c, site):
         if _mac(up.get("uplink_mac")) and isinstance(up.get("uplink_remote_port"), int):
             devices[_mac(d["mac"])] = (_mac(up["uplink_mac"]), up["uplink_remote_port"])
         for p in d.get("port_table") or []:
+            if isinstance(p, dict) and isinstance(p.get("port_idx"), int):
+                if p.get("is_uplink") is True:
+                    uplink_ports[(_mac(d["mac"]), p["port_idx"])] = True
+                w = _watts(p.get("poe_power"))
+                if w is not None and (p.get("poe_enable") is not False):
+                    poe[(_mac(d["mac"]), p["port_idx"])] = w
             if isinstance(p, dict) and isinstance(p.get("port_idx"), int) and isinstance(p.get("name"), str):
                 if not re.fullmatch(r"(Port|SFP\+?) ?\d+", p["name"].strip()):     # nur selbst vergebene Namen
                     names[(_mac(d["mac"]), p["port_idx"])] = p["name"]
-    return {"clients": clients, "devices": devices, "names": names}
+    return {"clients": clients, "devices": devices, "names": names, "poe": poe, "uplinks": uplink_ports}
+
+
+def _watts(v):
+    """PoE-Leistung aus der klassischen Schnittstelle ('2.85' oder 2.85) -> float in Watt, sonst None."""
+    try:
+        w = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(w, 2) if 0 <= w < 1000 else None
+
+
+def poe_sample(base, key, verify=True, site=""):
+    """Nur die PoE-Werte holen (für die stündliche Messung): {(Switch-MAC, Port): Watt} oder None."""
+    c = Client(base, key, verify)
+    sites = c.all("/v1/sites")
+    if not sites:
+        return None
+    want = (site or "").strip().lower()
+    s = next((x for x in sites if want and want in (str(x.get("id", "")).lower(), str(x.get("name", "")).lower(),
+                                                    str(x.get("internalReference", "")).lower())), sites[0])
+    links = port_links(c, s)
+    return links["poe"] if links else None
+
+
+def _w(v):
+    return f"{v:.1f} W".replace(".", ",")
 
 
 def parse_networks(text):
@@ -198,8 +230,9 @@ STATE = {"ONLINE": "online", "OFFLINE": "offline", "UP": "verbunden", "DOWN": "f
          "CONNECTION_INTERRUPTED": "Verbindung unterbrochen", "ISOLATED": "isoliert"}
 
 
-def build_markdown(data, networks, wired_only=True, no_guests=True, stamp="", hour=21):
-    """Daten -> Markdown der Seite „Live-Stand Netzwerk“."""
+def build_markdown(data, networks, wired_only=True, no_guests=True, stamp="", hour=21, poe_avg=None, poe_days=7):
+    """Daten -> Markdown der Seite „Live-Stand Netzwerk“. poe_avg: {(Switch-MAC, Port): (Ø, max, Anzahl Messungen)}."""
+    poe_avg = poe_avg or {}
     devices = sorted(data["devices"], key=lambda d: (_ipkey(_ip(d.get("ipAddress"))), str(d.get("name", ""))))
     names = {d.get("id"): d.get("name") or d.get("model") or d.get("macAddress") for d in devices}
     links = data.get("links") if isinstance(data.get("links"), dict) else None
@@ -267,23 +300,44 @@ def build_markdown(data, networks, wired_only=True, no_guests=True, stamp="", ho
             continue
         used = sum(1 for p in ports if p.get("state") == "UP")
         dmac = _mac(d.get("macAddress"))
+        sum_now, sum_avg = [0.0], [0.0]
         port_parts += ["", f"## {_t(d.get('name'))}", "", f"{used} von {len(ports)} Ports belegt.", "",
                        "| Port | Gerät | Status | Geschwindigkeit | Anschluss | PoE |", "|---|---|---|---|---|---|"]
+        summary_at = len(port_parts) - 4
         for p in sorted(ports, key=lambda p: p.get("idx") if isinstance(p.get("idx"), int) else 999):
             poe = p.get("poe") if isinstance(p.get("poe"), dict) else {}
             poe_txt = "–" if not poe else (("an" if poe.get("enabled") else "aus") +
                                           (f", {_t(poe.get('standard'))}" if poe.get("standard") else ""))
-            out_speed = _speed(p.get("speedMbps")) if p.get("state") == "UP" else "–"
             key = (dmac, p.get("idx"))
+            now_w = links["poe"].get(key) if links else None
+            avg = poe_avg.get(key)
+            if now_w is not None and (now_w > 0 or avg):
+                poe_txt += f" · {_w(now_w)}"
+                sum_now[0] += now_w
+            if avg and avg[2] >= 2:
+                poe_txt += f" (Ø {_w(avg[0])}, max {_w(avg[1])})"
+                sum_avg[0] += avg[0]
+            out_speed = _speed(p.get("speedMbps")) if p.get("state") == "UP" else "–"
             who = sorted(set(on_port.get(key, [])), key=str.lower)
             label = ", ".join(_t(x, 60) for x in who[:4]) + (f" (+{len(who) - 4})" if len(who) > 4 else "") if who else ""
             if links and key in links["names"]:
                 label = f"{_t(links['names'][key], 40)}" + (f": {label}" if label else "")
+            if not label and links and key in links["uplinks"]:
+                parent = where(d.get("macAddress"))
+                label = "Uplink" + (f" zu {_t(by_mac[parent[0]].get('name'), 60)}" if parent and parent[0] in by_mac else "")
             port_parts.append(f"| {_t(p.get('idx'))} | {label or '–'} | {_t(STATE.get(p.get('state'), p.get('state')))} | {out_speed} | "
                               f"{_t(p.get('connector'))} | {poe_txt} |")
+        if sum_now[0] > 0 or sum_avg[0] > 0:
+            line = f"PoE gesamt: {_w(sum_now[0])} beim Abgleich"
+            if sum_avg[0] > 0:
+                line += f", im Durchschnitt {_w(sum_avg[0])}"
+            port_parts[summary_at] += " " + line + "."
     if port_parts:
         hint = ("Unter „Gerät“ steht, was an dem Port hängt (nur Geräte aus den übernommenen Netzen und UniFi-Geräte)."
                 if links else "Welches Gerät an welchem Port hängt, gibt diese UniFi-Version über den API-Schlüssel nicht heraus.")
+        if links and links["poe"]:
+            hint += (f" PoE: Verbrauch beim Abgleich, dahinter Durchschnitt und Höchstwert der letzten {poe_days} Tage "
+                     "(stündlich gemessen).")
         out += ["", "# Ports", "", hint] + port_parts
     out += ["", "# Verbundene Geräte", ""]
     flt = ", ".join(f"{_t(n)} (`{net}`)" for n, net in networks) if networks else "alle Netze"

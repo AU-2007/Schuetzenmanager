@@ -19,7 +19,9 @@ LEGACY_STA = [{"mac": "EC:71:DB:3D:0D:8D", "sw_mac": "58:d6:1f:77:f9:c8", "sw_po
               {"mac": "aa:bb:cc:00:00:02", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 2, "is_wired": True},
               {"mac": "kaputt", "sw_mac": "x", "sw_port": "1"}]
 LEGACY_DEV = [{"mac": "58:d6:1f:77:f9:c8", "uplink": {"uplink_mac": "6c:63:f8:8f:11:2f", "uplink_remote_port": 3},
-               "port_table": [{"port_idx": 1, "name": "Kamera <Flur>"}, {"port_idx": 2, "name": "Port 2"}, {"port_idx": 15, "name": "SFP+ 1"}]},
+               "port_table": [{"port_idx": 1, "name": "Kamera <Flur>", "poe_enable": True, "poe_power": "2.85"},
+                              {"port_idx": 2, "name": "Port 2", "poe_enable": False, "poe_power": "0.00"},
+                              {"port_idx": 15, "name": "SFP+ 1", "is_uplink": True}]},
               {"mac": "6c:63:f8:8f:11:2f", "port_table": []}]
 SITE = "88f7af54-98f8-306a-a1c7-c9349722b1f6"
 DEVICES = [
@@ -114,9 +116,12 @@ check("Abgleich erfolgreich: 3 Netzwerkgeräte" in txt(r), "sync ok")
 pid, body, sync = db.execute("SELECT id, body, sync FROM doc_pages WHERE book_id=?", (bid,)).fetchone()
 check(sync == "unifi" and "Live-Stand" in db.execute("SELECT title FROM doc_pages WHERE id=?", (pid,)).fetchone()[0], "live page created")
 check("Cloud Schützenhaus" in body and "USW 16 PoE" in body and "Switch - Core - Tresorraum" in body and "7.1.66" in body, "devices listed")
-check("| 1 | Kamera <Flur>: Kamera - Eingang, Meyton-Bildserver | verbunden | 100 Mbit/s | RJ45 | an, 802.3at |" in body
-      and "| 2 | – | frei |" in body and "| 15 | – | verbunden | 1 Gbit/s |" in body, "ports listed with devices:\n" + body)
+check("| 1 | Kamera <Flur>: Kamera - Eingang, Meyton-Bildserver | verbunden | 100 Mbit/s | RJ45 | an, 802.3at · 2,9 W |" in body
+      and "| 2 | – | frei |" in body and "| 15 | Uplink zu Cloud Schützenhaus | verbunden | 1 Gbit/s |" in body, "ports listed with devices:\n" + body)
 check("Switch - Core - Tresorraum, Port 1 |" in body and "| Cloud Schützenhaus, Port 3 |" in body, "port in device and client tables")
+check("| 15 | Uplink zu Cloud Schützenhaus |" in body, "uplink port labelled")
+check("an, 802.3at · 2,9 W |" in body and "PoE gesamt: 2,9 W beim Abgleich" in body, "poe now")
+check(db.execute("SELECT COUNT(*), MAX(watts) FROM unifi_poe").fetchone() == (1, 2.85), "poe stored: %s" % (db.execute("SELECT COUNT(*), MAX(watts) FROM unifi_poe").fetchone(),))
 check("Kamera - Eingang" in body and "Meyton-Bildserver" in body and "Gerät 249" in body, "wired clients in selected nets, all pages")
 check("Handy Anton" not in body and "Gast-Laptop" not in body and "Teleport Ralf" not in body, "wifi, guests and teleport left out")
 page = txt(adm.get(f"/anleitungen/seite/{pid}"))
@@ -174,6 +179,26 @@ for i in range(1, 6):
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=? AND pinned=0", (p2,)).fetchone()[0] == 3
       and db.execute("SELECT body FROM doc_revisions WHERE page_id=? AND pinned=1", (p2,)).fetchone()[0] == "v0", "normal page: 3 + backup")
 check(mf.post(f"/anleitungen/seite/{p2}/sicherung", data={"csrf": "t", "note": "x"}).status_code in (403, 404), "backup needs edit right")
+
+# ---- PoE stündlich messen, Durchschnitt auf der Seite, keine neue Version nur wegen Watt
+LEGACY_DEV[0]["port_table"][0]["poe_power"] = "4.15"
+db.execute("DELETE FROM settings WHERE key='unifi_poe_slot'"); db.commit()
+check(A.unifi_poe_hourly(datetime(2026, 12, 11, 10, 5)) is True, "hourly sample")
+check(A.unifi_poe_hourly(datetime(2026, 12, 11, 10, 50)) is False, "once per hour")
+check(A.unifi_poe_hourly(datetime(2026, 12, 11, 11, 1)) is True, "next hour")
+LEGACY_DEV[0]["port_table"][0]["poe_power"] = "kaputt"
+check(A.unifi_poe_hourly(datetime(2026, 12, 11, 12, 1)) is False, "bad values ignored")
+LEGACY_DEV[0]["port_table"][0]["poe_power"] = "2.85"
+nrev = db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0]
+with A.app.app_context():
+    A.run_unifi_sync()
+bp = db.execute("SELECT body FROM doc_pages WHERE id=?", (pid,)).fetchone()[0]
+check(re.search(r"· 2,9 W \(Ø \d,\d W, max 4,2 W\)", bp) and "im Durchschnitt" in bp and "stündlich gemessen" in bp, "average shown")
+check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == nrev, "watt change alone: no version")
+db.execute("INSERT INTO unifi_poe VALUES ('2000-01-01T00:00:00', 'x', 1, 1)"); db.commit()
+with A.app.app_context():
+    A.poe_store({})
+check(db.execute("SELECT COUNT(*) FROM unifi_poe WHERE at < '2001'").fetchone()[0] == 0, "old samples removed")
 
 # ---- jeden Abend genau einmal
 db.execute("DELETE FROM settings WHERE key='unifi_last_day'"); db.commit()
