@@ -3467,7 +3467,7 @@ def doc_unifi():
             flash("API-Schlüssel gelöscht.", "ok")
         return redirect(url_for("doc_unifi"))
     page = q("SELECT id, title FROM doc_pages WHERE id=? AND sync='unifi'", (cfg["page"],), one=True) if cfg["page"] else None
-    return render_template("handbuch_unifi.html", nav=doc_nav(), cfg=cfg, status=unifi_status(), live=page,
+    return render_template("handbuch_unifi.html", keep_sync=cfg_int("doc_rev_keep_sync"), nav=doc_nav(), cfg=cfg, status=unifi_status(), live=page,
                            books=q("SELECT id, title, visible FROM doc_books ORDER BY sort, id"), VIS=DOC_VIS)
 
 

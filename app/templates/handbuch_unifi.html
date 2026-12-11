@@ -49,7 +49,7 @@
       <label>In Buch
         <select name="book"><option value="">– bitte wählen –</option>{% for b in books %}<option value="{{ b.id }}" {{ 'selected' if cfg.book == b.id }}>{{ b.title }}{{ ' (alle Mitglieder!)' if b.visible == 'alle' }}</option>{% endfor %}</select></label>
     </div>
-    <p class="muted small" style="margin:0">Die Seite bekommt die Rechte des Buchs. Es werden die letzten 30 Abend-Stände als Versionen aufgehoben, dazu deine eigenen Sicherungen.</p>
+    <p class="muted small" style="margin:0">Die Seite bekommt die Rechte des Buchs. Es werden die letzten {{ keep_sync }} Abend-Stände als Versionen aufgehoben (einstellbar unter Aufbewahrung), dazu deine eigenen Sicherungen.</p>
   </section>
 
   <div class="inline wrap">
