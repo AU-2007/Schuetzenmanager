@@ -35,6 +35,11 @@ def check_url(url):
     return url
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise SyncError("UniFi leitet auf eine andere Adresse um. Bitte die Adresse prüfen.")
+
+
 class Client:
     def __init__(self, base, key, verify=True):
         self.base = check_url(base)
@@ -52,7 +57,9 @@ class Client:
         url = self.base + path + ("?" + urllib.parse.urlencode(params) if params else "")
         req = urllib.request.Request(url, headers={"X-API-Key": self.key, "Accept": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT, context=self.ctx) as r:
+            # Ohne Weiterleitungen: der API-Schlüssel steht im Kopf und darf nie an eine andere Adresse gehen
+            opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=self.ctx))
+            with opener.open(req, timeout=TIMEOUT) as r:
                 data = r.read(20 * 1024 * 1024)
         except urllib.error.HTTPError as e:
             cloud = "api.ui.com" in self.base

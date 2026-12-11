@@ -902,6 +902,25 @@ def name_order():
     return v if v in NAME_ORDERS else "nachname"
 
 
+class _SafeCsv:
+    """CSV-Schreiber gegen Formel-Einschleusung: Zellen, die mit = + - @ oder Tab/CR beginnen, bekommen ein ' davor,
+    damit Excel/LibreOffice sie beim Öffnen nicht als Formel ausführt (Namen kommen auch von Gegnern/Importen)."""
+    def __init__(self, buf):
+        import csv
+        self.w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+
+    @staticmethod
+    def cell(v):
+        return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
+    def writerow(self, row):
+        self.w.writerow([self.cell(v) for v in row])
+
+
+def safe_csv(buf):
+    return _SafeCsv(buf)
+
+
 def split_name(name):
     """Name -> (Vorname, Nachname), passend zum Namensformat des Vereins. 'Müller, Jens' geht immer."""
     name = " ".join((name or "").split())
@@ -2058,7 +2077,7 @@ def season_report():
     teams_list = sorted(teams_.values(), key=lambda t: t["name"])
     if request.args.get("format") == "csv":
         import csv
-        buf = io.StringIO(); w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+        buf = io.StringIO(); w = safe_csv(buf)
         num = lambda v: "" if v is None else fmt_rings(v)
         w.writerow([f"Saisonauswertung {sel}"]); w.writerow([])
         w.writerow(["Mannschaft", "Disziplin", "Wettkämpfe", "mit Ergebnis", "Siege", "Unentschieden", "Niederlagen",
@@ -5975,7 +5994,7 @@ def disag_export(mid):
     own, opp = starters(m, t)
     rows = sorted(own + opp, key=lambda s_: (s_["relay"] or 99, s_["lane"] or 99, s_["pos"]))
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    w = safe_csv(buf)
     w.writerow(DISAG_COLUMNS)
     title = f"{t['name']} - {m['opponent']}"
     for s_ in rows:
@@ -5999,7 +6018,7 @@ def flex_csv(rows, waffenart):
     import csv
     import io
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    w = safe_csv(buf)
     w.writerow(FLEX_COLUMNS)
     for r in rows:
         first, last = split_name(r["name"])
@@ -6075,7 +6094,7 @@ def oss_csv(m, t):
     rows = [s_ for s_ in own + opp if s_["lane"]]
     rows.sort(key=lambda x: (x["relay"] or 1, x["lane"] or 99, x["pos"]))
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
+    w = safe_csv(buf)
     w.writerow(OSS_COLUMNS)
     title = f"{t['name']} - {m['opponent']}"
     for s_ in rows:
@@ -6112,8 +6131,7 @@ def disag_device():
     tok = auth[7:].strip() if auth.startswith("Bearer ") else ""
     if not (20 <= len(tok) <= 100) or not secrets.compare_digest(
             hashlib.sha256(tok.encode()).hexdigest(), setting("disag_key_hash")):
-        time.sleep(0.5)
-        abort(401)
+        abort(401)                                  # 256-Bit-Schlüssel: Raten ist aussichtslos, kein Bremsen nötig
     now = datetime.now().isoformat(timespec="seconds")
     if setting("disag_seen")[:16] != now[:16]:          # höchstens einmal je Minute schreiben
         set_setting("disag_seen", now)

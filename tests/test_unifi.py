@@ -14,20 +14,20 @@ def check(c, m):
 
 # ---- nachgebauter UniFi-Server (Integration v1)
 STATE = {"key": "geheimer-schluessel-123", "fw": "7.1.66", "calls": 0, "legacy": True}
-LEGACY_STA = [{"mac": "EC:71:DB:3D:0D:8D", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 1, "is_wired": True},
-              {"mac": "e0:51:d8:1c:8c:f0", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 1, "is_wired": True},
-              {"mac": "aa:bb:cc:00:00:02", "sw_mac": "58:d6:1f:77:f9:c8", "sw_port": 2, "is_wired": True},
+LEGACY_STA = [{"mac": "02:00:00:00:10:01", "sw_mac": "02:00:00:00:00:02", "sw_port": 1, "is_wired": True},
+              {"mac": "02:00:00:00:10:02", "sw_mac": "02:00:00:00:00:02", "sw_port": 1, "is_wired": True},
+              {"mac": "aa:bb:cc:00:00:02", "sw_mac": "02:00:00:00:00:02", "sw_port": 2, "is_wired": True},
               {"mac": "kaputt", "sw_mac": "x", "sw_port": "1"}]
-LEGACY_DEV = [{"mac": "58:d6:1f:77:f9:c8", "uplink": {"uplink_mac": "6c:63:f8:8f:11:2f", "uplink_remote_port": 3},
+LEGACY_DEV = [{"mac": "02:00:00:00:00:02", "uplink": {"uplink_mac": "02:00:00:00:00:01", "uplink_remote_port": 3},
                "port_table": [{"port_idx": 1, "name": "Kamera <Flur>", "poe_enable": True, "poe_power": "2.85"},
                               {"port_idx": 2, "name": "Port 2", "poe_enable": False, "poe_power": "0.00"},
                               {"port_idx": 15, "name": "SFP+ 1", "is_uplink": True}]},
-              {"mac": "6c:63:f8:8f:11:2f", "port_table": []}]
-SITE = "88f7af54-98f8-306a-a1c7-c9349722b1f6"
+              {"mac": "02:00:00:00:00:01", "port_table": []}]
+SITE = "00000000-0000-4000-8000-000000000001"
 DEVICES = [
-    {"id": "d-gw", "name": "Cloud Schützenhaus", "model": "UCG Ultra", "macAddress": "6c:63:f8:8f:11:2f", "ipAddress": "192.168.1.1", "state": "ONLINE"},
-    {"id": "d-core", "name": "Switch - Core - Tresorraum", "model": "USW 16 PoE", "macAddress": "58:d6:1f:77:f9:c8", "ipAddress": "192.168.1.212", "state": "ONLINE"},
-    {"id": "d-kk", "name": "Switch - KK Stand", "model": "USW Flex Mini", "macAddress": "74:fa:29:4a:dd:c7", "ipAddress": "192.168.1.123", "state": "OFFLINE"},
+    {"id": "d-gw", "name": "Gateway Vereinsheim", "model": "UCG Ultra", "macAddress": "02:00:00:00:00:01", "ipAddress": "192.168.1.1", "state": "ONLINE"},
+    {"id": "d-core", "name": "Switch - Kern - Technikraum", "model": "USW 16 PoE", "macAddress": "02:00:00:00:00:02", "ipAddress": "192.168.1.212", "state": "ONLINE"},
+    {"id": "d-kk", "name": "Switch - Stand 2", "model": "USW Flex Mini", "macAddress": "02:00:00:00:00:03", "ipAddress": "192.168.1.123", "state": "OFFLINE"},
 ]
 def detail(d):
     out = dict(d, firmwareVersion=STATE["fw"])
@@ -38,11 +38,11 @@ def detail(d):
                                        {"idx": 15, "state": "UP", "connector": "RJ45", "speedMbps": 1000}]}
     return out
 CLIENTS = [
-    {"type": "WIRED", "id": "c1", "name": "Kamera - Eingang", "ipAddress": "192.168.40.21", "macAddress": "ec:71:db:3d:0d:8d", "uplinkDeviceId": "d-core"},
-    {"type": "WIRED", "id": "c2", "name": "Meyton-Bildserver", "ipAddress": "192.168.10.160", "macAddress": "e0:51:d8:1c:8c:f0", "uplinkDeviceId": "d-core"},
-    {"type": "WIRELESS", "id": "c3", "name": "Handy Anton", "ipAddress": "192.168.20.50", "macAddress": "aa:bb:cc:00:00:01", "uplinkDeviceId": "d-core"},
+    {"type": "WIRED", "id": "c1", "name": "Kamera - Eingang", "ipAddress": "192.168.40.21", "macAddress": "02:00:00:00:10:01", "uplinkDeviceId": "d-core"},
+    {"type": "WIRED", "id": "c2", "name": "Meyton-Bildserver", "ipAddress": "192.168.10.160", "macAddress": "02:00:00:00:10:02", "uplinkDeviceId": "d-core"},
+    {"type": "WIRELESS", "id": "c3", "name": "Handy Max", "ipAddress": "192.168.20.50", "macAddress": "aa:bb:cc:00:00:01", "uplinkDeviceId": "d-core"},
     {"type": "WIRED", "id": "c4", "name": "Gast-Laptop", "ipAddress": "192.168.40.99", "macAddress": "aa:bb:cc:00:00:02", "access": {"type": "GUEST"}},
-    {"type": "TELEPORT", "id": "c5", "name": "Teleport Ralf", "ipAddress": "192.168.5.2", "macAddress": "aa:bb:cc:00:00:03"},
+    {"type": "TELEPORT", "id": "c5", "name": "Teleport Gast", "ipAddress": "192.168.5.2", "macAddress": "aa:bb:cc:00:00:03"},
     {"type": "WIRED", "id": "c6", "name": "<b>Böse</b> | *x*", "ipAddress": "192.168.1.77", "macAddress": "aa:bb:cc:00:00:04"},
 ] + [{"type": "WIRED", "id": f"m{i}", "name": f"Gerät {i}", "ipAddress": f"192.168.40.{100 + i % 150}", "macAddress": f"de:ad:00:00:{i // 256:02x}:{i % 256:02x}"} for i in range(250)]
 class H(http.server.BaseHTTPRequestHandler):
@@ -56,6 +56,8 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(401, {"error": "unauthorized"})
         from urllib.parse import urlsplit, parse_qs
         u = urlsplit(self.path); qs = parse_qs(u.query); off = int(qs.get("offset", ["0"])[0]); lim = int(qs.get("limit", ["25"])[0])
+        if u.path.startswith("/umleitung"):
+            self.send_response(302); self.send_header("Location", "http://127.0.0.1:1/klau"); self.end_headers(); return
         if u.path in ("/proxy/network/api/s/default/stat/sta", "/proxy/network/api/s/default/stat/device"):
             if not STATE["legacy"]:
                 return self.send(401, {"meta": {"rc": "error"}})
@@ -110,31 +112,37 @@ r = adm.post("/anleitungen/unifi", data=cfg(key=""), follow_redirects=True)
 check(db.execute("SELECT value FROM settings WHERE key='unifi_key'").fetchone()[0] == STATE["key"], "empty key keeps old")
 check(STATE["key"] not in txt(adm.get("/anleitungen/unifi")), "key never shown")
 
+# Weiterleitungen werden nicht verfolgt (der Schlüssel darf nie woandershin)
+try:
+    UNI.Client(f"http://127.0.0.1:{srv.server_port}/umleitung", STATE["key"]).get("/v1/sites"); check(False, "redirect followed")
+except UNI.SyncError as e:
+    check("leitet" in str(e), "redirect refused")
+
 # ---- Abgleich
 r = adm.post("/anleitungen/unifi", data=cfg(action="sync"), follow_redirects=True)
 check("Abgleich erfolgreich: 3 Netzwerkgeräte" in txt(r), "sync ok")
 pid, body, sync = db.execute("SELECT id, body, sync FROM doc_pages WHERE book_id=?", (bid,)).fetchone()
 check(sync == "unifi" and "Live-Stand" in db.execute("SELECT title FROM doc_pages WHERE id=?", (pid,)).fetchone()[0], "live page created")
-check("Cloud Schützenhaus" in body and "USW 16 PoE" in body and "Switch - Core - Tresorraum" in body and "7.1.66" in body, "devices listed")
+check("Gateway Vereinsheim" in body and "USW 16 PoE" in body and "Switch - Kern - Technikraum" in body and "7.1.66" in body, "devices listed")
 check("| 1 | Kamera <Flur>: Kamera - Eingang, Meyton-Bildserver | verbunden | 100 Mbit/s | RJ45 | an, 802.3at · 2,9 W |" in body
-      and "| 2 | – | frei |" in body and "| 15 | Uplink zu Cloud Schützenhaus | verbunden | 1 Gbit/s |" in body, "ports listed with devices:\n" + body)
-check("Switch - Core - Tresorraum, Port 1 |" in body and "| Cloud Schützenhaus, Port 3 |" in body, "port in device and client tables")
-check("| 15 | Uplink zu Cloud Schützenhaus |" in body, "uplink port labelled")
+      and "| 2 | – | frei |" in body and "| 15 | Uplink zu Gateway Vereinsheim | verbunden | 1 Gbit/s |" in body, "ports listed with devices:\n" + body)
+check("Switch - Kern - Technikraum, Port 1 |" in body and "| Gateway Vereinsheim, Port 3 |" in body, "port in device and client tables")
+check("| 15 | Uplink zu Gateway Vereinsheim |" in body, "uplink port labelled")
 check("an, 802.3at · 2,9 W |" in body and "PoE gesamt: 2,9 W beim Abgleich" in body, "poe now")
 check(db.execute("SELECT COUNT(*), MAX(watts) FROM unifi_poe").fetchone() == (1, 2.85), "poe stored: %s" % (db.execute("SELECT COUNT(*), MAX(watts) FROM unifi_poe").fetchone(),))
 check("Kamera - Eingang" in body and "Meyton-Bildserver" in body and "Gerät 249" in body, "wired clients in selected nets, all pages")
-check("Handy Anton" not in body and "Gast-Laptop" not in body and "Teleport Ralf" not in body, "wifi, guests and teleport left out")
+check("Handy Max" not in body and "Gast-Laptop" not in body and "Teleport Gast" not in body, "wifi, guests and teleport left out")
 page = txt(adm.get(f"/anleitungen/seite/{pid}"))
 check("<b>Böse</b>" not in page and "&lt;b&gt;Böse&lt;/b&gt;" in page and "<Flur>" not in page and "&lt;Flur&gt;" in page, "names escaped")
-check("offline" in body and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec:71:db:3d:0d:8d | Switch - Core - Tresorraum, Port 1 |" in body
-      and "| Switch - Core - Tresorraum | USW 16 PoE | `192.168.1.212` | 58:d6:1f:77:f9:c8 | online | 7.1.66 | Cloud Schützenhaus, Port 3 |" in body, "status + uplink names: " + body[:0])
+check("offline" in body and "| Kameras | Kamera - Eingang | `192.168.40.21` | 02:00:00:00:10:01 | Switch - Kern - Technikraum, Port 1 |" in body
+      and "| Switch - Kern - Technikraum | USW 16 PoE | `192.168.1.212` | 02:00:00:00:00:02 | online | 7.1.66 | Gateway Vereinsheim, Port 3 |" in body, "status + uplink names: " + body[:0])
 check("jeden Abend automatisch aus UniFi" in page, "sync banner")
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == 0, "no revision on first sync")
 # ---- Topologie
 t = txt(adm.get(f"/anleitungen/seite/{pid}/topologie"))
-check("<svg class=\"topo\"" in t and "Cloud Schützenhaus" in t and "Switch - Core - Tresorraum" in t and "Kamera - Eingang" in t, "topology drawn")
+check("<svg class=\"topo\"" in t and "Gateway Vereinsheim" in t and "Switch - Kern - Technikraum" in t and "Kamera - Eingang" in t, "topology drawn")
 check("Internet" in t and "k-gateway" in t and "k-switch off" not in t and "off\"" in t, "gateway, internet and offline switch")
-check("Handy Anton" not in t and "Gast-Laptop" not in t and "&lt;b&gt;Böse" in t and "<b>Böse" not in t, "filtered and escaped")
+check("Handy Max" not in t and "Gast-Laptop" not in t and "&lt;b&gt;Böse" in t and "<b>Böse" not in t, "filtered and escaped")
 check(re.search(r'class="topo-port"[^>]*>1<', t), "port labels")
 check('class="topo-tree card"' in t and 'data-view="liste"' in t and "Einpassen" in t and "Port 1</span>" in t, "list view and zoom tools")
 check(mf.get(f"/anleitungen/seite/{pid}/topologie").status_code == 404, "book rights apply")
@@ -154,7 +162,7 @@ STATE["legacy"] = False
 adm.post("/anleitungen/unifi", data=cfg(action="sync"))
 bl = db.execute("SELECT body FROM doc_pages WHERE id=?", (pid,)).fetchone()[0]
 check("gibt diese UniFi-Version über den API-Schlüssel nicht heraus" in bl and "| 1 | – | verbunden |" in bl
-      and "| Kameras | Kamera - Eingang | `192.168.40.21` | ec:71:db:3d:0d:8d | Switch - Core - Tresorraum |" in bl, "fallback without ports")
+      and "| Kameras | Kamera - Eingang | `192.168.40.21` | 02:00:00:00:10:01 | Switch - Kern - Technikraum |" in bl, "fallback without ports")
 STATE["legacy"] = True
 db.execute("DELETE FROM doc_revisions WHERE page_id=?", (pid,)); db.commit()
 # Netzfilter: nur Kameras
@@ -164,7 +172,7 @@ check("Kamera - Eingang" in b2 and "Meyton-Bildserver" not in b2 and "Gast-Lapto
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == 1, "revision when content changed")
 adm.post("/anleitungen/unifi", data=cfg(action="sync", nets="Kameras = 192.168.40.0/24", wired=None))
 b3 = db.execute("SELECT body FROM doc_pages WHERE id=?", (pid,)).fetchone()[0]
-check("Gerät 1" in b3 and "Handy Anton" not in b3, "wifi only when allowed and in chosen net")
+check("Gerät 1" in b3 and "Handy Max" not in b3, "wifi only when allowed and in chosen net")
 n = db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0]
 adm.post("/anleitungen/unifi", data=cfg(action="sync", nets="Kameras = 192.168.40.0/24", wired=None))
 check(db.execute("SELECT COUNT(*) FROM doc_revisions WHERE page_id=?", (pid,)).fetchone()[0] == n, "no revision when only the time changed")

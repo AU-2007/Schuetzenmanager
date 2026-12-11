@@ -19,13 +19,13 @@ def login(u, p):
     return c
 def txt(r): return r.get_data(as_text=True)
 db = sqlite3.connect(os.environ["DB_PATH"]); db.execute("UPDATE users SET must_change_pw=0")
-db.execute("INSERT INTO settings(key, value) VALUES('club_name', 'SV Roland')")
+db.execute("INSERT INTO settings(key, value) VALUES('club_name', 'SV Musterdorf')")
 db.execute("INSERT INTO users(name, username, password_hash, role, active, must_change_pw) VALUES('MF','mf',?, 'leader',1,0)", (A.generate_password_hash("passwort12"),))
 u1 = db.execute("INSERT INTO users(name, username, password_hash, role, birth_year, gender, pass_nr) VALUES('Müller, Jens','jm','x','shooter','1980','m','12345')").lastrowid
 u2 = db.execute("INSERT INTO users(name, username, password_hash, role, birth_year, gender) VALUES('Groß, Anna','ag','x','shooter','1999','w')").lastrowid
-tid = db.execute("INSERT INTO teams(name, discipline) VALUES('SV Roland 1', 'Luftgewehr')").lastrowid
+tid = db.execute("INSERT INTO teams(name, discipline) VALUES('SV Musterdorf 1', 'Luftgewehr')").lastrowid
 today = date.today()
-def match(d, time="19:30", home=1, opp="SV Eisenbach 3"):
+def match(d, time="19:30", home=1, opp="SV Beispielstadt 2"):
     return db.execute("INSERT INTO matches(team_id, date, time, opponent, home) VALUES(?,?,?,?,?)", (tid, d.isoformat(), time, opp, home)).lastrowid
 m1 = match(today + timedelta(days=3))
 m2 = match(today + timedelta(days=5), opp="Ohne Stand")              # ohne Standbelegung
@@ -70,7 +70,7 @@ check(r.status_code == 200 and r.headers["Cache-Control"] == "no-store", "list o
 check([f["id"] for f in files] == [m1], "only home, timed, with lanes, in range: %s" % files)
 f = files[0]
 d = (today + timedelta(days=3)).isoformat()
-check(f["name"] == f"{d} 19-30 SV Roland 1 - SV Eisenbach 3.csv" and f["starter"] == 2, "file name " + f["name"])
+check(f["name"] == f"{d} 19-30 SV Musterdorf 1 - SV Beispielstadt 2.csv" and f["starter"] == 2, "file name " + f["name"])
 check(re.match(r"^\d{4}-\d{2}-\d{2} [\w .,()+-]{1,120}\.csv$", f["name"]), "name matches client pattern")
 r = anon.get(f"/disag/abruf/{m1}", headers=H)
 data = r.data
@@ -78,13 +78,17 @@ check(hashlib.sha256(data).hexdigest() == f["sha256"], "hash matches")
 lines = data.decode("cp1252").split("\r\n")
 check(lines[0] == ";".join(A.OSS_COLUMNS), "header")
 dd = (today + timedelta(days=3)).strftime("%d.%m.%Y")
-check(lines[1].startswith(f"SV Roland 1 - SV Eisenbach 3;{dd} 19:30;2;Müller;Jens;SV Roland;SV Roland 1;1980;M;LG;Luftgewehr;12345;Heim"), lines[1])
+check(lines[1].startswith(f"SV Musterdorf 1 - SV Beispielstadt 2;{dd} 19:30;2;Müller;Jens;SV Musterdorf;SV Musterdorf 1;1980;M;LG;Luftgewehr;12345;Heim"), lines[1])
 check(f";{dd} " in lines[2] and ";3;Groß;Anna;" in lines[2] and lines[2].split(";")[1] != f"{dd} 19:30", "second relay later: " + lines[2])
 check(anon.get(f"/disag/abruf/{m3}", headers=H).status_code == 404 and anon.get(f"/disag/abruf/{m5}").status_code == 401, "others not served")
 check(db.execute("SELECT value FROM settings WHERE key='disag_seen'").fetchone()[0][:10] == today.isoformat(), "last contact stored")
 # Änderung der Standbelegung -> neue Prüfsumme
 db.execute("UPDATE lineup SET lane=4 WHERE match_id=? AND user_id=?", (m1, u2)); db.commit()
 check(anon.get("/disag/abruf", headers=H).get_json()["files"][0]["sha256"] != f["sha256"], "hash changes with lanes")
+# Formel-Einschleusung in Excel verhindern
+db.execute("UPDATE users SET name=? WHERE id=?", ('=HYPERLINK("http://x";"y"), Jens', u1)); db.commit()
+raw = anon.get(f"/disag/abruf/{m1}", headers=H).data.decode("cp1252")
+check("'=HYPERLINK" in raw and not re.search(r';"?=HYPERLINK', raw), "formula neutralised: " + raw[:300])
 # Feindliche Namen werden entschärft
 db.execute("UPDATE matches SET opponent=? WHERE id=?", ('..\\..\\Windows\\x"<>|*?:', m1)); db.commit()
 n = anon.get("/disag/abruf", headers=H).get_json()["files"][0]["name"]
@@ -92,7 +96,7 @@ check(re.match(r"^\d{4}-\d{2}-\d{2} [\w .,()+-]{1,120}\.csv$", n) and "\\" not i
 
 # ---- Seite, Programm, Schlüssel löschen
 b = txt(adm.get("/admin/konfiguration/disag"))
-check("Zuletzt gemeldet" in b and "SV Roland 1" in b and "DISAG-Laptop" in b and "C:\\DISAG-Import" in b, "page shows status and previews")
+check("Zuletzt gemeldet" in b and "SV Musterdorf 1" in b and "DISAG-Laptop" in b and "C:\\DISAG-Import" in b, "page shows status and previews")
 r = adm.get("/admin/konfiguration/disag/disag-abruf.ps1")
 ps = r.data
 check(ps.startswith(b"\xef\xbb\xbf") and b"\r\n" in ps and b"\n\n" not in ps.replace(b"\r\n", b"X"), "BOM + CRLF")

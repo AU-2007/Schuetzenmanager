@@ -17,7 +17,7 @@ def post(c, url, data, **kw):
     with c.session_transaction() as s: s["csrf"] = "t"
     d = dict(data); d["csrf"] = "t"; return c.post(url, data=d, **kw)
 db = sqlite3.connect(tmp + "/t.db"); db.row_factory = sqlite3.Row
-db.execute("UPDATE users SET must_change_pw=0, name='Urbschat Anton'")
+db.execute("UPDATE users SET must_change_pw=0, name='Mustermann Max'")
 uid = db.execute("INSERT INTO users(name, username, password_hash, role, active, must_change_pw) VALUES('Müller Jens','jens',?, 'shooter',1,0)", (A.generate_password_hash("passwort12"),)).lastrowid
 t = db.execute("INSERT INTO teams(name, discipline) VALUES('LG 1','LG')").lastrowid
 db.execute("INSERT INTO team_members(team_id, user_id) VALUES(?,?)", (t, uid))
@@ -40,7 +40,7 @@ check(g(mp, "edited_at") is None, "not marked")
 post(a, f"/wettkampf/{mp}/aufstellung", {"lineup": [uid], f"rings_{uid}": "390", "opponent_score": "370", "confirm_past": "1"})
 check(db.execute("SELECT rings FROM lineup WHERE match_id=?", (mp,)).fetchone()[0] == 390 and g(mp, "edited_at"), "confirmed change saved + marked")
 b = a.get(f"/wettkampf/{mp}").get_data(as_text=True)
-check("Nachträglich bearbeitet" in b and "von Urbschat Anton" in b, "hint shown")
+check("Nachträglich bearbeitet" in b and "von Mustermann Max" in b, "hint shown")
 check("✎" in a.get(f"/mannschaft/{t}").get_data(as_text=True), "pencil in team list")
 check("Nachträglich bearbeitet" in login("jens", "passwort12").get(f"/wettkampf/{mp}").get_data(as_text=True), "shooters see hint too")
 # Gegnerschützen / Ersatz ebenso geschützt
