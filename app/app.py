@@ -3366,7 +3366,7 @@ def run_unifi_sync():
     try:
         book = q("SELECT * FROM doc_books WHERE id=?", (cfg["book"],), one=True)
         if not book:
-            raise UNI.SyncError("Bitte zuerst ein Buch für die Live-Seite auswählen.")
+            raise UNI.SyncError("Bitte zuerst unten bei „Wann und wohin“ → „In Buch“ ein Buch für die Live-Seite auswählen und speichern.")
         nets = UNI.parse_networks(cfg["nets"])
         data = UNI.fetch(cfg["url"], cfg["key"], cfg["verify"], cfg["site"])
         stamp = datetime.now().strftime("%d.%m.%Y, %H:%M Uhr")
