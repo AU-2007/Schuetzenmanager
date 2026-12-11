@@ -21,7 +21,7 @@ Das richtet ein:
 
 ## Wartungsseite
 
-*Menü → Wartung* (`/admin/wartung`):
+*Menü → App-Konfiguration → Wartung & Updates* (`/admin/wartung`). Uhrzeiten und Aufbewahrung der Sicherungen stellst du unter *App-Konfiguration → Zeitpläne & Sicherungen* ein.
 
 - **Alles aktualisieren:** Sicherung, Linux-Updates, neue App-Version, Neubau und Prüfung in einem Lauf
 - dieselben Schritte einzeln, dazu *Server neu starten*

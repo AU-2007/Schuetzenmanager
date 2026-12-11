@@ -226,7 +226,7 @@ Port 8000 lauscht nur noch lokal (`BIND_IP=127.0.0.1`), und die App selbst nimmt
 
 ### Wartungsseite in der App
 
-Admins finden unter **Menü → Wartung** (`/admin/wartung`):
+Admins finden unter **Menü → App-Konfiguration** eine Seitenleiste mit Darstellung, Aufbewahrung, Vereinsdaten, Zeitplänen und Sicherungen, Wartung, Caddy und UniFi-Abgleich. Unter **Wartung & Updates** (`/admin/wartung`):
 
 - „Alles aktualisieren“ macht Sicherung, Linux-Updates, neue App-Version, Neubau und Prüfung in einem Lauf
 - Dieselben Schritte gibt es auch einzeln, dazu „Server neu starten“

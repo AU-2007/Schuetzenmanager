@@ -22,6 +22,21 @@ BACKUP_DIR = os.environ.get("BACKUP_DIR") or "/opt/backup"
 BACKUP_RE = re.compile(r"^schuetzen-(?:(taeglich|neubau|manuell|vor-wiederherstellung)-)?(\d{4}-\d{2}-\d{2}-\d{4,6})\.tar\.gz$")
 
 
+def env_get(key, default):
+    """Wert aus der Umgebung, sonst aus der .env (ohne sie auszuführen)."""
+    if os.environ.get(key):
+        return os.environ[key]
+    names = {"KEEP_NEUBAU": "BACKUP_KEEP_NEUBAU", "KEEP_MANUELL": "BACKUP_KEEP_MANUELL", "KEEP_DAYS": "BACKUP_KEEP_TAGE"}
+    try:
+        for line in open(os.path.join(APP_DIR, ".env")):
+            k, _, v = line.strip().partition("=")
+            if k.strip() == names.get(key, key) and v.strip():
+                default = v.strip().strip("'\"")
+    except OSError:
+        pass
+    return default
+
+
 def run(*cmd, cwd=None, timeout=20):
     try:
         out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
@@ -110,8 +125,8 @@ def main():
     changes = {
         "snapshot_at": datetime.datetime.now().isoformat(timespec="seconds"),
         "backups": backups(), "backup_dir": BACKUP_DIR, "backup_dir_mounted": os.path.ismount(BACKUP_DIR),
-        "keep": {"neubau": os.environ.get("KEEP_NEUBAU", "3"), "manuell": os.environ.get("KEEP_MANUELL", "5"),
-                 "taeglich_tage": os.environ.get("KEEP_DAYS", "14")},
+        "keep": {"neubau": env_get("KEEP_NEUBAU", "3"), "manuell": env_get("KEEP_MANUELL", "5"),
+                 "taeglich_tage": env_get("KEEP_DAYS", "14")},
         "versions": vers, "app_commit": head, "timers": timers(), "host": host(),
         "runner_installed": os.path.exists("/etc/systemd/system/schuetzen-jobs.path"),
     }

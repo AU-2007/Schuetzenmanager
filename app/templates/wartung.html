@@ -1,8 +1,6 @@
-{% extends "base.html" %}
+{% extends "config_layout.html" %}
 {% block title %}Wartung{% endblock %}
-{% block main_class %}wide{% endblock %}
-{% block content %}
-<p><a href="{{ url_for('index') }}" class="back">← Übersicht</a></p>
+{% block cfg %}
 <h1>Wartung</h1>
 
 {% if not runner or not maint.runner_installed %}
@@ -61,7 +59,7 @@
 <section class="card main-action">
   <div>
     <h2 style="margin:0">Alles aktualisieren</h2>
-    <p class="muted small" style="margin:4px 0 0">Eine Sicherung, Linux-Updates, neue App-Version, Neubau, Aufräumen, Prüfen. In einem Lauf, läuft auch automatisch sonntags um 04:00{% if maint.last_maintenance %} (zuletzt {{ maint.last_maintenance|seit }}){% endif %}.</p>
+    <p class="muted small" style="margin:4px 0 0">Eine Sicherung, Linux-Updates, neue App-Version, Neubau, Aufräumen, Prüfen. In einem Lauf, läuft auch automatisch nach Zeitplan (App-Konfiguration → Zeitpläne){% if maint.last_maintenance %} (zuletzt {{ maint.last_maintenance|seit }}){% endif %}.</p>
     <p class="small" style="margin:6px 0 0">{% if ready %}<b class="todo-text">Bereit: {{ ready|join(', ') }}</b>{% else %}<span class="ok-text">Nichts Neues, alles aktuell.</span>{% endif %}</p>
   </div>
   <div class="main-action-buttons">

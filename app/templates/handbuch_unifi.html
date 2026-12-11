@@ -1,7 +1,7 @@
-{% extends "handbuch_layout.html" %}
-{% block title %}UniFi-Abgleich · Anleitungen{% endblock %}
-{% block doc %}
-<nav class="doc-crumbs small"><a href="{{ url_for('help_page') }}">Anleitungen</a></nav>
+{% extends "config_layout.html" %}
+{% block title %}UniFi-Abgleich · App-Konfiguration{% endblock %}
+{% block cfg %}
+<nav class="doc-crumbs small">App-Konfiguration</nav>
 <div class="doc-page-head"><h1>UniFi-Abgleich</h1>
   {% if live %}<div class="doc-actions"><a class="btn small-btn" href="{{ url_for('doc_page', pid=live.id) }}">{{ ico('page') }} Live-Seite öffnen</a></div>{% endif %}</div>
 <p class="muted doc-lead">Jeden Abend werden Netzwerkgeräte, Ports und verbundene Geräte aus UniFi gelesen und auf die Seite „Live-Stand Netzwerk“ geschrieben. Nur lesend: an UniFi wird nichts geändert.</p>

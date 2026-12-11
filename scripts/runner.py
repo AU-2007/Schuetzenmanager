@@ -87,6 +87,13 @@ def build_command(action, param):
         except ValueError as e:
             return None, str(e)
         return [sys.executable, "-I", sh("proxy.py"), param], None
+    if action == "zeitplan":
+        import zeitplan   # gleiche strenge Prüfung wie im Skript selbst
+        try:
+            zeitplan.parse(param if isinstance(param, str) else "")
+        except ValueError as e:
+            return None, str(e)
+        return [sys.executable, "-I", sh("zeitplan.py"), param], None
     if action == "restore":
         if not isinstance(param, str) or not BACKUP_FILE.match(param):
             return None, "Ungültiger Dateiname der Sicherung."

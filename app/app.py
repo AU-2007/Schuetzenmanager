@@ -608,6 +608,11 @@ def init_db():
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    # Neue Benutzer bekommen das in der App-Konfiguration gewählte Standard-Design
+    conn.execute("""CREATE TRIGGER IF NOT EXISTS users_default_look AFTER INSERT ON users BEGIN
+        UPDATE users SET theme = COALESCE((SELECT value FROM settings WHERE key='default_theme'), theme),
+                         accent = COALESCE((SELECT value FROM settings WHERE key='default_accent'), accent)
+        WHERE id = NEW.id; END""")
     conn.commit()
     if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
         user = os.environ.get("ADMIN_USER", "admin")
@@ -713,6 +718,33 @@ def safe_next(url, fallback):
 def setting(key, default=""):
     r = q("SELECT value FROM settings WHERE key=?", (key,), one=True)
     return r["value"] if r else default
+
+
+# Zahlen-Einstellungen der App-Konfiguration: Schlüssel -> (Bezeichnung, Standard, min, max, Erklärung)
+CFG_NUMS = {
+    "doc_rev_keep": ("Versionen je Handbuch-Seite", 3, 1, 20,
+                     "Frühere Fassungen, die beim Speichern automatisch aufgehoben werden. Eigene Sicherungen zählen nicht mit."),
+    "doc_rev_keep_sync": ("Versionen der UniFi-Live-Seite", 30, 5, 100,
+                          "Ein Abend-Stand je Änderung, damit man nachsehen kann, was sich im Netz geändert hat."),
+    "doc_pinned_max": ("Sicherungen je Handbuch-Seite", 50, 1, 200,
+                       "Höchstzahl der Sicherungen mit Namen, die jemand von Hand anlegen kann."),
+    "log_keep_days": ("Anmelde- und Fehlerprotokoll (Tage)", 90, 7, 365,
+                      "Ältere Einträge werden automatisch gelöscht."),
+}
+
+
+def cfg_int(key, conn=None):
+    """Zahl aus der App-Konfiguration, immer innerhalb der erlaubten Grenzen."""
+    _label, default, lo, hi, _hint = CFG_NUMS[key]
+    try:
+        if conn is not None:
+            r = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+            raw = r[0] if r else ""
+        else:
+            raw = setting(key)
+        return min(hi, max(lo, int(raw))) if str(raw).strip() else default
+    except (ValueError, TypeError, sqlite3.Error, RuntimeError):
+        return default
 
 
 def can_manage(team):
@@ -962,8 +994,9 @@ def inject():
     if "csrf" not in session:
         session["csrf"] = secrets.token_hex(16)
     me_ = current_user()
-    acc = ACCENTS.get(me_["accent"] if me_ else "gruen", ACCENTS["gruen"])
-    return dict(csrf=session["csrf"], me=me_, ROLES=ROLES, ICONS=ICONS, AVAIL=AVAIL, ACC=acc,
+    acc = ACCENTS.get(me_["accent"] if me_ else (setting("default_accent") or "gruen"), ACCENTS["gruen"])
+    look = me_["theme"] if me_ else (setting("default_theme") or "auto")
+    return dict(csrf=session["csrf"], me=me_, ROLES=ROLES, ICONS=ICONS, AVAIL=AVAIL, ACC=acc, LOOK=look,
                 VEREIN=setting("club_name") or VEREIN_NAME, today=date.today().isoformat(), RWK_HOME=RWK_HOME,
                 NAME_ORDER=name_order() if request.endpoint not in ("static", "calendar_feed") else "nachname")
 
@@ -998,7 +1031,7 @@ def login():
             return redirect(url_for("login_2fa"))
         if ok:
             ex("UPDATE users SET last_login=?, last_seen=? WHERE id=?", (now, now, u["id"]))
-            ex("DELETE FROM login_log WHERE at < ?", ((datetime.now() - timedelta(days=LOG_KEEP_DAYS)).isoformat(),))
+            ex("DELETE FROM login_log WHERE at < ?", ((datetime.now() - timedelta(days=cfg_int("log_keep_days"))).isoformat(),))
             start_session(u)
             return redirect(safe_next(request.args.get("next"), url_for("index")))
         if locked:   # nur wer das richtige Passwort kennt, erfährt von der Sperre
@@ -1086,7 +1119,7 @@ def finish_login(u, nxt=None, note=""):
     now = datetime.now().isoformat(timespec="seconds")
     log_login(u, u["username"], True, note)
     ex("UPDATE users SET last_login=?, last_seen=? WHERE id=?", (now, now, u["id"]))
-    ex("DELETE FROM login_log WHERE at < ?", ((datetime.now() - timedelta(days=LOG_KEEP_DAYS)).isoformat(),))
+    ex("DELETE FROM login_log WHERE at < ?", ((datetime.now() - timedelta(days=cfg_int("log_keep_days"))).isoformat(),))
     start_session(u)
     return safe_next(nxt, url_for("index"))
 
@@ -2670,7 +2703,7 @@ def doc_add_revision(page, note="", pinned=0, user_id=None, created=None):
     ex("INSERT INTO doc_revisions (page_id, title, body, tags, created, user_id, pinned, note) VALUES (?,?,?,?,?,?,?,?)",
        (page["id"], page["title"], page["body"], page["tags"], created or page["updated"],
         user_id if pinned else page["updated_by"], pinned, note))
-    keep = DOC_REV_KEEP_SYNC if page["sync"] else DOC_REV_KEEP
+    keep = cfg_int("doc_rev_keep_sync") if page["sync"] else cfg_int("doc_rev_keep")
     ex("""DELETE FROM doc_revisions WHERE page_id=? AND pinned=0 AND id NOT IN
           (SELECT id FROM doc_revisions WHERE page_id=? AND pinned=0 ORDER BY id DESC LIMIT ?)""", (page["id"], page["id"], keep))
 
@@ -3127,7 +3160,7 @@ def doc_revisions(pid):
     revs = q("""SELECT r.id, r.title, r.created, r.pinned, r.note, length(r.body) chars, u.name user_name FROM doc_revisions r
                 LEFT JOIN users u ON u.id=r.user_id WHERE r.page_id=? ORDER BY r.pinned DESC, r.id DESC""", (pid,))
     return render_template("handbuch_revisions.html", nav=doc_nav(doc_book_or_404(page["book_id"]), page), page=page,
-                           revs=revs, rev=None, keep=DOC_REV_KEEP_SYNC if page["sync"] else DOC_REV_KEEP)
+                           revs=revs, rev=None, keep=cfg_int("doc_rev_keep_sync") if page["sync"] else cfg_int("doc_rev_keep"))
 
 
 @app.route("/anleitungen/seite/<int:pid>/sicherung", methods=["POST"])
@@ -3136,8 +3169,8 @@ def doc_backup_create(pid):
     """Aktuellen Stand der Seite als benannte Sicherung aufheben (wird nicht automatisch gelöscht)."""
     page = doc_page_or_404(pid)
     doc_need_edit(doc_book_or_404(page["book_id"]))
-    if q("SELECT COUNT(*) n FROM doc_revisions WHERE page_id=? AND pinned=1", (pid,), one=True)["n"] >= DOC_PINNED_MAX:
-        flash(f"Höchstens {DOC_PINNED_MAX} Sicherungen je Seite. Bitte eine alte löschen.", "error")
+    if q("SELECT COUNT(*) n FROM doc_revisions WHERE page_id=? AND pinned=1", (pid,), one=True)["n"] >= cfg_int("doc_pinned_max"):
+        flash(f"Höchstens {cfg_int('doc_pinned_max')} Sicherungen je Seite. Bitte eine alte löschen.", "error")
     else:
         note = doc_text("note", 120) or "Sicherung"
         doc_add_revision(page, note=note, pinned=1, user_id=current_user()["id"], created=doc_now())
@@ -4388,6 +4421,7 @@ JOB_ACTIONS = {
     "reboot":   ("Server neu starten", "Startet den ganzen Server neu (nach 1 Minute). App und Tunnel sind 1 bis 2 Minuten weg und starten von selbst wieder."),
     "rollback": ("Zurückrollen", "Setzt die App auf eine frühere Version zurück."),
     "restore":  ("Sicherung einspielen", "Ersetzt alle Daten durch den Stand der Sicherung."),
+    "zeitplan": ("Zeitpläne speichern", "Setzt die Uhrzeiten für Sicherung, Update-Prüfung und Wartung und wie viele Sicherungen bleiben."),
     "proxy":    ("Caddy einrichten", "Schaltet Caddy ein oder aus, setzt Domains, Zertifikat und Regeln. Die App ist dabei kurz weg."),
 }
 PROXY_TLS = {"auto": ("Automatisch (Let's Encrypt)", "Kostenlos, Caddy holt und verlängert es selbst. Domain muss auf den Server zeigen, Ports 80/443 offen."),
@@ -4604,6 +4638,11 @@ def admin_job_create():
         if param not in {b.get("file") for b in maint.get("backups") or [] if isinstance(b, dict)}:
             flash("Diese Sicherung ist nicht in der Liste. Seite neu laden und noch einmal wählen.", "error")
             return redirect(back + "#sicherungen")
+    elif action == "zeitplan":
+        param, err = zeitplan_param(request.form)
+        if err:
+            flash(err, "error")
+            return redirect(url_for("cfg_page", bereich="server"))
     elif action == "proxy" and request.form.get("quick") == "standard":
         param = PROXY_DEFAULT_PARAM
     elif action == "proxy":
@@ -4635,6 +4674,99 @@ def admin_job_create():
     os.replace(tmp, os.path.join(queue, jid + ".json"))
     flash(f"Auftrag „{JOB_ACTIONS[action][0]}“ an den Server übergeben.", "success")
     return redirect(url_for("admin_maintenance", auftrag=jid) + "#auftrag")
+
+
+# ---------------------------------------------------------------- App-Konfiguration
+ZEITPLAN_DEFAULT = {"tage": 14, "neubau": 3, "manuell": 5, "sicherung": "03:15", "pruefung": "06:30", "wartung_an": True,
+                    "wartung_tag": "Sun", "wartung_zeit": "04:00", "app_update": True, "neustart": "04:30"}
+ZEITPLAN_DAYS = {"Mon": "Montag", "Tue": "Dienstag", "Wed": "Mittwoch", "Thu": "Donnerstag", "Fri": "Freitag",
+                 "Sat": "Samstag", "Sun": "Sonntag", "taeglich": "Jeden Tag"}
+ZEITPLAN_NUMS = {"tage": ("Tägliche Sicherungen aufheben (Tage)", 1, 365),
+                 "neubau": ("Sicherungen vor Updates behalten", 1, 20),
+                 "manuell": ("Sicherungen von Hand behalten", 1, 50)}
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+CFG_SECTIONS = {"darstellung": "Darstellung", "aufbewahrung": "Aufbewahrung", "server": "Zeitpläne & Sicherungen"}
+
+
+def zeitplan_param(form):
+    """Formular -> 'tage|neubau|manuell|sicherung|pruefung|an|tag|zeit|appupdate|neustart'. (param, fehler)
+    scripts/zeitplan.py prüft alles noch einmal."""
+    nums = []
+    for k, (label, lo, hi) in ZEITPLAN_NUMS.items():
+        v = form.get(k, "").strip()
+        if not v.isdigit() or not lo <= int(v) <= hi:
+            return None, f"{label}: bitte eine Zahl von {lo} bis {hi}."
+        nums.append(str(int(v)))
+    times = []
+    for k, label in (("sicherung", "Uhrzeit der Sicherung"), ("pruefung", "Uhrzeit der Update-Prüfung"),
+                     ("wartung_zeit", "Uhrzeit der Wartung")):
+        v = form.get(k, "").strip()
+        if not TIME_RE.match(v):
+            return None, f"{label}: bitte im Format 03:15."
+        times.append(v)
+    day = form.get("wartung_tag", "")
+    if day not in ZEITPLAN_DAYS:
+        return None, "Bitte einen Wochentag für die Wartung wählen."
+    reboot = "aus" if not form.get("neustart_an") else form.get("neustart", "").strip()
+    if reboot != "aus" and not TIME_RE.match(reboot):
+        return None, "Uhrzeit für den Neustart: bitte im Format 04:30."
+    return "|".join(nums + times[:2] + ["1" if form.get("wartung_an") else "0", day, times[2],
+                                        "1" if form.get("app_update") else "0", reboot]), None
+
+
+def zeitplan_now(maint):
+    z = dict(ZEITPLAN_DEFAULT)
+    keep = maint.get("keep") if isinstance(maint.get("keep"), dict) else {}
+    for k, src in (("tage", "taeglich_tage"), ("neubau", "neubau"), ("manuell", "manuell")):
+        if str(keep.get(src, "")).isdigit():
+            z[k] = int(keep[src])
+    if isinstance(maint.get("zeitplan"), dict):
+        z.update({k: v for k, v in maint["zeitplan"].items() if k in ZEITPLAN_DEFAULT})
+    return z
+
+
+@app.route("/admin/konfiguration")
+@admin_required
+def cfg_home():
+    return redirect(url_for("cfg_page", bereich="darstellung"))
+
+
+@app.route("/admin/konfiguration/<bereich>", methods=["GET", "POST"])
+@admin_required
+def cfg_page(bereich):
+    if bereich not in CFG_SECTIONS:
+        abort(404)
+    if request.method == "POST":
+        if bereich == "darstellung":
+            theme = request.form.get("theme") if request.form.get("theme") in THEMES else "auto"
+            accent = request.form.get("accent") if request.form.get("accent") in ACCENTS else "gruen"
+            set_setting("default_theme", theme)
+            set_setting("default_accent", accent)
+            if request.form.get("alle"):
+                ex("UPDATE users SET theme=?, accent=?", (theme, accent))
+                flash("Gespeichert und für alle Benutzer übernommen.", "success")
+            else:
+                flash("Gespeichert. Gilt für neue Benutzer und die Anmeldeseite.", "success")
+        elif bereich == "aufbewahrung":
+            for k, (label, _d, lo, hi, _h) in CFG_NUMS.items():
+                v = request.form.get(k, "").strip()
+                if not v.isdigit() or not lo <= int(v) <= hi:
+                    flash(f"{label}: bitte eine Zahl von {lo} bis {hi}.", "error")
+                    return redirect(url_for("cfg_page", bereich=bereich))
+            for k in CFG_NUMS:
+                set_setting(k, str(int(request.form[k])))
+            flash("Gespeichert. Ältere Versionen fallen beim nächsten Speichern der jeweiligen Seite weg.", "success")
+        else:
+            abort(405)
+        return redirect(url_for("cfg_page", bereich=bereich))
+    maint = maintenance_status() or {}
+    return render_template("konfiguration.html", bereich=bereich, SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
+                           def_theme=setting("default_theme") or "auto", def_accent=setting("default_accent") or "gruen",
+                           NUMS=CFG_NUMS, nums={k: cfg_int(k) for k in CFG_NUMS},
+                           z=zeitplan_now(maint), ZNUMS=ZEITPLAN_NUMS, DAYS=ZEITPLAN_DAYS, maint=maint,
+                           timers=maint.get("timers") if isinstance(maint.get("timers"), dict) else {},
+                           runner=os.path.isdir(os.path.join(JOBS_DIR, "queue")) and bool(maint.get("runner_installed")),
+                           busy=any(j.get("state") in ("queued", "running") for j in job_list()))
 
 
 def server_info():
@@ -6538,7 +6670,7 @@ def server_error(e):
                      (datetime.now().isoformat(timespec="seconds"), request.method, request.full_path[:300],
                       session.get("uid"), f"{type(orig).__name__}: {orig}"[:500],
                       "".join(traceback.format_exception(type(orig), orig, orig.__traceback__))[-6000:]))
-        conn.execute("DELETE FROM error_log WHERE at < ?", ((datetime.now() - timedelta(days=LOG_KEEP_DAYS)).isoformat(),))
+        conn.execute("DELETE FROM error_log WHERE at < ?", ((datetime.now() - timedelta(days=cfg_int("log_keep_days", conn))).isoformat(),))
         conn.commit()
         conn.close()
     except Exception:

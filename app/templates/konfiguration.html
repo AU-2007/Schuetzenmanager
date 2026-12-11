@@ -1,0 +1,100 @@
+{% extends "config_layout.html" %}
+{% block title %}{{ SECTIONS[bereich] }} · App-Konfiguration{% endblock %}
+{% block cfg %}
+<nav class="doc-crumbs small">App-Konfiguration</nav>
+<h1>{{ SECTIONS[bereich] }}</h1>
+
+{% if bereich == 'darstellung' %}
+<p class="muted doc-lead">Standard für neue Benutzer und für die Anmeldeseite. Jeder kann es später unter <i>Profil</i> für sich ändern.</p>
+<form method="post" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div>
+    <div class="field-label">Modus</div>
+    <div class="choice-row">
+      {% for k, label in THEMES.items() %}
+      <label class="choice"><input type="radio" name="theme" value="{{ k }}" {{ 'checked' if def_theme == k }}><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+  </div>
+  <div>
+    <div class="field-label">Standardfarbe</div>
+    <div class="choice-row">
+      {% for k, a in ACCENTS.items() %}
+      <label class="choice swatch"><input type="radio" name="accent" value="{{ k }}" {{ 'checked' if def_accent == k }}><span><i style="background: {{ a[2] }}"></i>{{ a[0] }}</span></label>
+      {% endfor %}
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" name="alle" value="1"> Auch bei allen bestehenden Benutzern einstellen <span class="muted small">(überschreibt deren eigene Wahl)</span></label>
+  <div><button class="btn primary">Speichern</button></div>
+</form>
+
+{% elif bereich == 'aufbewahrung' %}
+<p class="muted doc-lead">Wie viel die App selbst aufhebt. Die Sicherungen des ganzen Servers stehen unter <a href="{{ url_for('cfg_page', bereich='server') }}">Zeitpläne &amp; Sicherungen</a>.</p>
+<form method="post" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for k, (label, default, lo, hi, hint) in NUMS.items() %}
+  <label>{{ label }} <span class="muted small">({{ lo }}–{{ hi }}, Standard {{ default }})</span>
+    <input type="number" name="{{ k }}" value="{{ nums[k] }}" min="{{ lo }}" max="{{ hi }}" inputmode="numeric" required class="cfg-num">
+    <span class="muted small">{{ hint }}</span></label>
+  {% endfor %}
+  <div><button class="btn primary">Speichern</button></div>
+</form>
+
+{% elif bereich == 'server' %}
+<p class="muted doc-lead">Wann der Server sichert, nach Updates sucht und die Wartung macht, und wie viele Sicherungen bleiben. Die Werte gehen als Auftrag an den Wartungsdienst auf dem Server.</p>
+{% if not runner %}
+<div class="flash error">Der Wartungsdienst ist auf dem Server noch nicht eingerichtet. Einmal auf dem Server ausführen:
+  <pre class="report" style="margin-top:6px">cd /opt/schuetzenverein && sudo bash scripts/einrichten.sh</pre></div>
+{% endif %}
+{% if busy %}<div class="flash info">Gerade läuft ein Auftrag auf dem Server. Speichern geht, sobald er fertig ist (<a href="{{ url_for('admin_maintenance') }}#auftrag">ansehen</a>).</div>{% endif %}
+
+<form method="post" action="{{ url_for('admin_job_create') }}" class="stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="zeitplan">
+
+  <section class="card stack">
+    <h2 style="margin:0">Sicherungen</h2>
+    <div class="row2">
+      <label>Tägliche Sicherung um<input type="time" name="sicherung" value="{{ z.sicherung }}" required></label>
+      {% set k = 'tage' %}<label>{{ ZNUMS[k][0] }}<input type="number" name="{{ k }}" value="{{ z[k] }}" min="{{ ZNUMS[k][1] }}" max="{{ ZNUMS[k][2] }}" inputmode="numeric" required></label>
+      {% set k = 'neubau' %}<label>{{ ZNUMS[k][0] }}<input type="number" name="{{ k }}" value="{{ z[k] }}" min="{{ ZNUMS[k][1] }}" max="{{ ZNUMS[k][2] }}" inputmode="numeric" required></label>
+      {% set k = 'manuell' %}<label>{{ ZNUMS[k][0] }}<input type="number" name="{{ k }}" value="{{ z[k] }}" min="{{ ZNUMS[k][1] }}" max="{{ ZNUMS[k][2] }}" inputmode="numeric" required></label>
+    </div>
+    <p class="muted small" style="margin:0">Sicherungsordner: <code>{{ maint.backup_dir or '/opt/backup' }}</code>{% if maint.backups %} · {{ maint.backups|length }} vorhanden{% endif %}. Weniger aufheben wirkt ab der nächsten Sicherung.</p>
+  </section>
+
+  <section class="card stack">
+    <h2 style="margin:0">Automatische Wartung</h2>
+    <label class="check"><input type="checkbox" name="wartung_an" value="1" {{ 'checked' if z.wartung_an }}> Automatisch warten <span class="muted small">(Sicherung, Linux-Updates, Container neu bauen, aufräumen)</span></label>
+    <div class="row2">
+      <label>Wann<select name="wartung_tag">{% for k, label in DAYS.items() %}<option value="{{ k }}" {{ 'selected' if z.wartung_tag == k }}>{{ label }}</option>{% endfor %}</select></label>
+      <label>Uhrzeit<input type="time" name="wartung_zeit" value="{{ z.wartung_zeit }}" required></label>
+    </div>
+    <label class="check"><input type="checkbox" name="app_update" value="1" {{ 'checked' if z.app_update }}> Dabei neue App-Versionen von GitHub einspielen <span class="muted small">(aus = nur mit aktuellen Sicherheitsupdates neu bauen)</span></label>
+  </section>
+
+  <section class="card stack">
+    <h2 style="margin:0">Updates und Neustart</h2>
+    <div class="row2">
+      <label>Täglich nach Updates suchen um<input type="time" name="pruefung" value="{{ z.pruefung }}" required></label>
+      <label>Neustart nach Kernel-Updates um<input type="time" name="neustart" value="{{ z.neustart if z.neustart != 'aus' else '04:30' }}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="neustart_an" value="1" {{ 'checked' if z.neustart != 'aus' }}> Server bei Bedarf automatisch neu starten <span class="muted small">(App und Tunnel sind 1–2 Minuten weg)</span></label>
+    <p class="muted small" style="margin:0">Linux-Sicherheitsupdates installiert der Server jede Nacht von selbst.</p>
+  </section>
+
+  {% if timers %}
+  <section class="card">
+    <h2 style="margin:0 0 6px">Nächste Termine</h2>
+    <table class="log">
+      {% for key, label in (('backup', 'Sicherung'), ('pruefen', 'Update-Prüfung'), ('wartung', 'Wartung')) %}{% set t = timers[key] or {} %}
+      <tr><td>{{ label }}</td><td>{% if t.active %}{{ t.next|termin if t.next else '–' }}{% else %}<span class="muted">aus</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endif %}
+
+  <div><button class="btn primary" {{ 'disabled' if not runner or busy }}>Speichern</button></div>
+</form>
+{% endif %}
+{% endblock %}

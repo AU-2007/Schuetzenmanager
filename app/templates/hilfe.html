@@ -241,10 +241,22 @@
       <summary>Erste Schritte nach der Installation</summary>
       <p>Auf der Startseite steht eine Liste <b>Einrichtung</b> mit allem, was noch fehlt: Vereinsname, Logo, zweiter Faktor für dich, Mitglieder, Mannschaften mit Mannschaftsführer, Mailversand und die erste Sicherung. Jeder Punkt führt direkt zur richtigen Seite. Ist alles erledigt, verschwindet die Liste.</p>
     </details>
+    <details class="card help" id="hilfe-konfiguration">
+      <summary>App-Konfiguration: alle Einstellungen an einem Ort</summary>
+      <p>Im Menü oben rechts unter <b>Verwaltung → <a href="{{ url_for('cfg_home') }}">App-Konfiguration</a></b>. Links steht eine Seitenleiste mit allen Bereichen:</p>
+      <ul>
+        <li><b>Darstellung:</b> Standard-Modus und Standardfarbe für neue Benutzer und die Anmeldeseite, auf Wunsch für alle.</li>
+        <li><b>Aufbewahrung:</b> wie viele Versionen und Sicherungen das Handbuch je Seite aufhebt und wie lange die Protokolle bleiben.</li>
+        <li><b>Vereinsdaten &amp; E-Mail</b> und <b>Benutzer</b>.</li>
+        <li><b>Zeitpläne &amp; Sicherungen:</b> Uhrzeit der täglichen Sicherung, wie viele Sicherungen bleiben, wann die automatische Wartung läuft, ob dabei neue App-Versionen kommen und wann der Server nach Kernel-Updates neu startet.</li>
+        <li><b>Wartung &amp; Updates</b>, <b>Caddy (Proxy)</b> und <b>UniFi-Abgleich</b>.</li>
+      </ul>
+      <p class="tip">Zeitpläne gehen als Auftrag an den Server; das Ergebnis steht danach unter Wartung &amp; Updates.</p>
+    </details>
     <details class="card help" id="hilfe-mail">
       <summary>E-Mail-Versand einrichten</summary>
       <ol>
-        <li><a href="{{ url_for('club') }}#email">Verein → E-Mail-Versand</a>.</li>
+        <li><a href="{{ url_for('club') }}#email">App-Konfiguration → Vereinsdaten &amp; E-Mail</a>, Abschnitt E-Mail-Versand.</li>
         <li>Die Zugangsdaten eines Postfachs eintragen (Server, Port, Benutzer, Passwort, Absender). Die stehen beim Mail-Anbieter meist unter „SMTP“ oder „E-Mail-Programm einrichten“. Typisch: Port 587 mit STARTTLS.</li>
         <li><b>Speichern</b>, dann <b>Test-Mail schicken</b>.</li>
       </ol>

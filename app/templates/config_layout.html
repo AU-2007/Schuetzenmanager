@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+{% set ep = request.endpoint %}
+{% set bereich = bereich or '' %}
+{% macro item(href, icon, label, on) %}<a class="doc-nav-item {{ 'on' if on }}" href="{{ href }}" {{ 'aria-current=page' if on }}>{{ ico(icon) }}<span>{{ label }}</span></a>{% endmacro %}
+<div class="doc-layout cfg-layout">
+  <aside class="doc-aside">
+    <details class="doc-side card" open id="cfg-side">
+      <summary>App-Konfiguration</summary>
+      <nav aria-label="App-Konfiguration">
+        <div class="doc-nav-sep">App</div>
+        {{ item(url_for('cfg_page', bereich='darstellung'), 'image', 'Darstellung', ep == 'cfg_page' and bereich == 'darstellung') }}
+        {{ item(url_for('cfg_page', bereich='aufbewahrung'), 'history', 'Aufbewahrung', ep == 'cfg_page' and bereich == 'aufbewahrung') }}
+        <div class="doc-nav-sep">Verein</div>
+        {{ item(url_for('club'), 'book', 'Vereinsdaten & E-Mail', ep == 'club') }}
+        {{ item(url_for('users'), 'lock', 'Benutzer', ep in ('users', 'user_edit')) }}
+        <div class="doc-nav-sep">Server</div>
+        {{ item(url_for('cfg_page', bereich='server'), 'settings', 'Zeitpläne & Sicherungen', ep == 'cfg_page' and bereich == 'server') }}
+        {{ item(url_for('admin_maintenance'), 'download', 'Wartung & Updates', ep == 'admin_maintenance') }}
+        {{ item(url_for('admin_maintenance') ~ '#proxy', 'shield', 'Caddy (Proxy)', False) }}
+        {{ item(url_for('doc_unifi'), 'share', 'UniFi-Abgleich', ep == 'doc_unifi') }}
+      </nav>
+    </details>
+  </aside>
+  <article class="doc-main">{% block cfg %}{% endblock %}</article>
+</div>
+<script>
+(function () {
+  if (window.matchMedia('(max-width: 860px)').matches) { var s = document.getElementById('cfg-side'); if (s) s.removeAttribute('open'); }
+  // Caddy-Abschnitt auf der Wartungsseite gleich aufklappen
+  function openHash() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
+  window.addEventListener('hashchange', openHash); openHash();
+})();
+</script>
+{% endblock %}
