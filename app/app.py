@@ -6165,9 +6165,8 @@ def disag_file(mid):
     abort(404)
 
 
-@app.route("/admin/konfiguration/disag/disag-abruf.ps1")
-@admin_required
-def disag_script():
+def disag_program():
+    """Text des Laptop-Programms mit eingetragener Serveradresse, oder eine Fehlerantwort (Adresse unsicher)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "disag-abruf.ps1")
     base = (setting("public_url") or request.host_url).rstrip("/")
     m_ = re.match(r"^(https?)://([A-Za-z0-9.\-]+)(:\d+)?(/[A-Za-z0-9._~/-]*)?$", base)
@@ -6175,14 +6174,63 @@ def disag_script():
         abort(400)
     if m_.group(1) == "http" and not re.fullmatch(r"localhost|(127|10)(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}", m_.group(2)):
         # Der Geräteschlüssel darf nicht unverschlüsselt durchs Internet (http nur im eigenen Netz)
-        return app.response_class("Die öffentliche Adresse der App muss mit https:// beginnen (unter Verein eintragen). "
-                                  "Über http:// ginge der Geräteschlüssel unverschlüsselt durchs Netz.", status=400,
-                                  mimetype="text/plain")
-    text = open(path, encoding="utf-8").read().replace("__SERVER__", base)
+        return None, app.response_class("Die öffentliche Adresse der App muss mit https:// beginnen (unter Verein eintragen). "
+                                        "Über http:// ginge der Geräteschlüssel unverschlüsselt durchs Netz.", status=400,
+                                        mimetype="text/plain")
+    return open(path, encoding="utf-8").read().replace("__SERVER__", base).replace("\r\n", "\n"), None
+
+
+@app.route("/admin/konfiguration/disag/disag-abruf.ps1")
+@admin_required
+def disag_script():
+    text, err = disag_program()
+    if err:
+        return err
     # Windows PowerShell 5.1 erwartet UTF-8 mit BOM und CRLF
-    data = "\ufeff".encode("utf-8") + text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+    data = "\ufeff".encode("utf-8") + text.replace("\n", "\r\n").encode("utf-8")
     return app.response_class(data, mimetype="application/octet-stream",
                               headers={"Content-Disposition": 'attachment; filename="disag-abruf.ps1"'})
+
+
+# Einrichtungsdatei für den Laptop: ein Doppelklick richtet alles ein. Der cmd-Teil (nur ASCII) liest die eigene Datei,
+# reicht den Schlüssel über eine Umgebungsvariable weiter (nie auf die Platte), schreibt den PowerShell-Teil ab
+# „##PS1##“ mit BOM in den Temp-Ordner, startet ihn mit -Einrichten -Einfach und löscht sich danach selbst.
+DISAG_CMD = r"""@echo off
+title Schuetzenmanager - DISAG-Laptop einrichten
+setlocal
+set "SM_KEY=__KEY__"
+set "SM_SELF=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SM_SELF,[Text.Encoding]::UTF8); $i=$t.IndexOf('##'+'PS1##'); $d=Join-Path $env:TEMP 'disag-abruf.ps1'; [IO.File]::WriteAllText($d,$t.Substring($i+7),(New-Object Text.UTF8Encoding $true)); & $d -Einrichten -Einfach; exit $LASTEXITCODE"
+set "RC=%ERRORLEVEL%"
+set "SM_KEY="
+echo.
+if "%RC%"=="0" (echo Fertig. Dieses Fenster kann geschlossen werden.) else (echo Es hat nicht geklappt. Bitte den Text oben an den Admin schicken.)
+pause
+if not "%RC%"=="0" exit /b %RC%
+rem Die Datei enthaelt den Schluessel im Klartext: nach erfolgreicher Einrichtung loeschen
+(goto) 2>nul & del "%~f0"
+##PS1##
+"""
+
+
+@app.route("/admin/konfiguration/disag/einrichten", methods=["POST"])
+@admin_required
+def disag_installer():
+    import hashlib
+    text, err = disag_program()
+    if err:
+        return err
+    if setting("disag_on") != "1":
+        set_setting("disag_on", "1")
+    tok = secrets.token_urlsafe(32)                    # neuer Schlüssel; ein alter gilt ab jetzt nicht mehr
+    set_setting("disag_key_hash", hashlib.sha256(tok.encode()).hexdigest())
+    set_setting("disag_seen", "")
+    set_setting("disag_seen_ip", "")
+    data = (DISAG_CMD.replace("__KEY__", tok) + text).replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+    resp = app.response_class(data, mimetype="application/octet-stream",
+                              headers={"Content-Disposition": 'attachment; filename="DISAG-Einrichten.cmd"'})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 def fmt_date_plain(iso):

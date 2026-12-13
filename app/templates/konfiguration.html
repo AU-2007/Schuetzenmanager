@@ -118,6 +118,16 @@
 </form>
 
 <section class="card stack">
+  <h2 style="margin:0">Laptop einrichten – ein Doppelklick</h2>
+  <p style="margin:0">Lädt die Datei <b>DISAG-Einrichten.cmd</b>. Auf den DISAG-Laptop kopieren (z. B. USB-Stick) und dort doppelklicken. Sie richtet alles ein: Abruf alle 2 Minuten nach <code>C:\DISAG-Import</code>, Import in OpticScore (Konfiguration „Schützenmanager“), Desktop-Verknüpfung „DISAG-Startlisten holen“. Danach löscht sie sich selbst.</p>
+  <form method="post" action="{{ url_for('disag_installer') }}" style="margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn primary">{{ ico('download') }} Einrichtungsdatei für den Laptop</button>
+  </form>
+  <p class="muted small" style="margin:0">Die Datei enthält einen neuen Geräteschlüssel; ein schon eingerichteter Laptop braucht dann ebenfalls die neue Datei. Datei nicht weitergeben.</p>
+</section>
+
+<section class="card stack">
   <h2 style="margin:0">Laptop</h2>
   <p style="margin:0">{% if not disag.has_key %}Noch kein Geräteschlüssel.{% elif disag.seen %}Zuletzt gemeldet: {{ disag.seen|seit }}{% if disag.seen_ip %} <span class="muted small">(von {{ disag.seen_ip }})</span>{% endif %}{% else %}Schlüssel vorhanden, der Laptop hat sich noch nicht gemeldet.{% endif %}</p>
   <div class="row-actions">
@@ -146,7 +156,8 @@
   <summary>So richtest du den Laptop ein</summary>
   <ol>
     <li><b>Netz:</b> Der Laptop muss die App erreichen. Hat er sonst kein Internet, in UniFi eine Regel anlegen: nur der DISAG-Laptop darf zur Adresse der App über HTTPS (Port 443), alles andere bleibt gesperrt.</li>
-    <li>Oben <b>Schlüssel erzeugen</b> und <b>Programm für den Laptop</b> herunterladen, die Datei auf den Laptop kopieren (z. B. per USB-Stick).</li>
+    <li><b>Am einfachsten:</b> oben <b>Einrichtungsdatei für den Laptop</b> herunterladen, auf den Laptop kopieren, doppelklicken. Die nächsten beiden Schritte entfallen dann.</li>
+    <li>Von Hand: oben <b>Schlüssel erzeugen</b> und <b>Programm für den Laptop</b> herunterladen, die Datei auf den Laptop kopieren (z. B. per USB-Stick).</li>
     <li>Am Laptop PowerShell öffnen (normaler Benutzer, kein Admin nötig) und ausführen:<br>
       <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code><br>
       Schlüssel einfügen, wenn er abgefragt wird. Beim Einrichten fragt das Programm nach dem Ordner (Vorschlag <code>C:\DISAG-Import</code>), wann abgerufen wird (regelmäßig alle N Minuten, nur einmal nach der Windows-Anmeldung oder nur von Hand über eine Desktop-Verknüpfung), ob alte Startlisten gelöscht werden und ob die Verknüpfung „DISAG-Startlisten holen“ auf den Desktop soll. Enter übernimmt jeweils den Vorschlag. Danach prüft das Programm die Verbindung.</li>
@@ -164,7 +175,7 @@
       </ol></li>
     <li><b>Aufstellung hat sich nach dem Import geändert?</b> In OpticScore den Wettkampf löschen (<i>Öffnen → Einzelwettbewerbe → Löschen</i>) und in der <i>Standbelegung</i> den alten Durchgang mit dem Papierkorb entfernen, dann neu importieren. Der Durchgang bleibt sonst stehen.</li>
   </ol>
-  <p class="tip">OpticScore legt importierte Wettkämpfe immer als <b>Einzelwettbewerb</b> an; einen Import als Rundenwettkampf oder einen Import ganz ohne Klick bietet OpticScore nicht an. Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Der Schlüssel wird nur über <code>https://</code> geschickt (<code>http://</code> nur im eigenen Netz). Entfernen: <code>…\disag-abruf.ps1 -Entfernen</code></p>
+  <p class="tip">OpticScore legt importierte Wettkämpfe immer als <b>Einzelwettbewerb</b> an; einen Import als Rundenwettkampf bietet OpticScore nicht an. Den Import selbst klickt das Laptop-Programm: nur wenn in OpticScore kein Wettkampf offen ist, kein anderes Fenster davor liegt und seit einer Minute niemand am Rechner war. Ändert sich eine schon importierte Startliste, kommt eine Windows-Meldung (alten Wettkampf und Durchgang löschen, neu importieren). Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Der Schlüssel wird nur über <code>https://</code> geschickt (<code>http://</code> nur im eigenen Netz). Entfernen: <code>…\disag-abruf.ps1 -Entfernen</code></p>
 </details>
 {% endif %}
 {% endblock %}
