@@ -6072,7 +6072,7 @@ def team_flex_export(tid):
 # nur diese Startlisten); gespeichert wird nur dessen SHA-256.
 OSS_COLUMNS = ["Wettkampf", "Durchgang", "Stand", "Name", "Vorname", "Verein", "Mannschaft", "Jahrgang", "Geschlecht",
                "Waffenart", "Disziplin", "Ausweisnummer", "Heim/Gast"]
-OSS_GENDER = {"m": "M", "w": "W", "d": "D"}
+OSS_GENDER = {"m": "m", "w": "f"}          # OpticScore-Import kennt nur „m oder f“
 
 
 def disag_cfg():
@@ -6097,11 +6097,15 @@ def oss_csv(m, t):
     w = safe_csv(buf)
     w.writerow(OSS_COLUMNS)
     title = f"{t['name']} - {m['opponent']}"
+    club_name = setting("club_name") or VEREIN_NAME
     for s_ in rows:
+        club = s_["club"] or ""
+        if club.isdigit():                          # Vereinsnummer aus dem RWK-Import: in OpticScore zählt der Name
+            club = club_name
         first, last = split_name(s_["name"])
         n = int(s_["key"][1:])
         w.writerow([title, f"{fmt_date_plain(m['date'])} {relay_start(m, s_['relay'] or 1)}", s_["lane"], last, first,
-                    s_["club"] or "", s_["team"] or "", s_["birth_year"] or "", OSS_GENDER.get(s_["gender"] or "", ""),
+                    club, s_["team"] or "", s_["birth_year"] or "", OSS_GENDER.get(s_["gender"] or "", ""),
                     WAFFENART.get(t["discipline"], ""), t["discipline"] or "",
                     s_["pass_nr"] or s_["player_id"] or str((90000 if s_["own"] else 95000) + n), s_["side"]])
     return buf.getvalue().encode("cp1252", errors="replace"), len(rows)
