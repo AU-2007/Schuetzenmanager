@@ -165,8 +165,33 @@ Der Laptop der DISAG-Anlage holt sich die Startlisten (mit Standbelegung) kommen
    `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Schuetzenmanager\disag-abruf.ps1" -Einstellungen`.
    Ohne Fragen, z. B. für mehrere Laptops: `-Einrichten -Ziel D:\Import -Modus intervall -Minuten 5 -Aufraeumen ja -Verknuepfung nein`.
    Die Einstellungen stehen in `%LOCALAPPDATA%\Schuetzenmanager\einstellungen.json`, das Protokoll in `abruf.log` daneben.
-3. In OpticScore-Server einmal *Import von Wettkampfdaten* mit einer der Dateien öffnen, die Spalten zuordnen und als
-   Konfiguration „Schützenmanager“ speichern. Am Wettkampftag: Import → Datei → Konfiguration → Start → Wettkampf öffnen.
+3. In OpticScore-Server einmal *Wettkampf → Import / Export → Wettkampfdaten importieren* öffnen, die Spalten eintragen
+   und mit **Speichern** als Konfiguration „Schützenmanager“ ablegen:
+
+   | Feld | Spalte | | Feld | Spalte |
+   |---|---|---|---|---|
+   | Vorname | E | | Wettkampfname | A |
+   | Nachname | D | | Durchgang | B |
+   | Vereinsname | F | | Stand | C |
+   | Passnummer | L | | Disziplin | K |
+   | Jahrgang | H | | Feldtrenner | `;` |
+   | Geschlecht | I | | Haken | „Erste Zeile ignorieren“, „Anführungszeichen entfernen“ |
+
+#### Einen Wettkampf in OpticScore übernehmen
+
+1. *Wettkampf → Import / Export → Wettkampfdaten importieren*
+2. Bei *Konfigurationen* **Schützenmanager** anklicken (eventuell nach unten scrollen). Alle Felder füllen sich.
+3. **Durchsuchen** → die Datei des Wettkampfs doppelklicken. Der Ordner `C:\DISAG-Import` öffnet sich direkt.
+4. **Start**. Unten erscheint „Found new competition …“ und eine Zeile je Schütze. Fenster schließen.
+5. *Wettkampf → Öffnen* → Reiter **Einzelwettbewerbe** → der Wettkampf steht ganz oben (Datum = Zeitpunkt des Imports) → Öffnen.
+6. Die Stände stehen unter *Wettkampf → Standbelegung* beim Durchgang mit Datum und Uhrzeit des Wettkampfs.
+
+Aufstellung nach dem Import geändert? Wettkampf in OpticScore löschen (*Öffnen → Einzelwettbewerbe → Löschen*), in der
+*Standbelegung* den alten Durchgang mit dem Papierkorb entfernen und neu importieren. Der Durchgang bleibt beim Löschen
+des Wettkampfs sonst stehen.
+
+OpticScore legt importierte Wettkämpfe immer als *Einzelwettbewerb* an. Einen Import als Rundenwettkampf oder einen
+Import ganz ohne Klick bietet OpticScore (Stand Version 1.70) nicht an.
 
 Der Schlüssel wird nur über HTTPS geschickt; `http://` lassen App und Programm nur für Adressen im eigenen Netz
 (192.168.x.x, 10.x.x.x usw.) zu. Der Laptop braucht nur HTTPS zur Adresse der App (in UniFi gezielt freigeben, wenn er sonst kein Internet hat).

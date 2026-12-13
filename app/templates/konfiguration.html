@@ -151,10 +151,20 @@
       <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code><br>
       Schlüssel einfügen, wenn er abgefragt wird. Beim Einrichten fragt das Programm nach dem Ordner (Vorschlag <code>C:\DISAG-Import</code>), wann abgerufen wird (regelmäßig alle N Minuten, nur einmal nach der Windows-Anmeldung oder nur von Hand über eine Desktop-Verknüpfung), ob alte Startlisten gelöscht werden und ob die Verknüpfung „DISAG-Startlisten holen“ auf den Desktop soll. Enter übernimmt jeweils den Vorschlag. Danach prüft das Programm die Verbindung.</li>
     <li><b>Später ändern</b> (ohne neuen Schlüssel): <code>powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Schuetzenmanager\disag-abruf.ps1" -Einstellungen</code></li>
-    <li><b>Einmalig in OpticScore-Server:</b> Import von Wettkampfdaten → eine Datei aus dem Import-Ordner wählen → die Spalten zuordnen (Wettkampf, Durchgang, Stand, Name, Vorname, Verein, Mannschaft, Jahrgang, Geschlecht, Ausweisnummer …) → als Konfiguration <i>Schützenmanager</i> speichern.</li>
-    <li><b>Am Wettkampftag:</b> Import von Wettkampfdaten → Datei wählen → Konfiguration <i>Schützenmanager</i> → Start → Wettkampf öffnen.</li>
+    <li><b>Einmalig in OpticScore-Server:</b> <i>Wettkampf → Import / Export → Wettkampfdaten importieren</i>, Spalten eintragen und mit <b>Speichern</b> als Konfiguration <i>Schützenmanager</i> ablegen:
+      Vorname E, Nachname D, Vereinsname F, Passnummer L, Jahrgang H, Geschlecht I, Wettkampfname A, Durchgang B, Stand C, Disziplin K; Feldtrenner <code>;</code>, Haken bei „Erste Zeile ignorieren“ und „Anführungszeichen entfernen“.</li>
+    <li><b>Je Wettkampf</b> (dauert eine halbe Minute):
+      <ol>
+        <li><i>Wettkampf → Import / Export → Wettkampfdaten importieren</i></li>
+        <li>Unten rechts bei Konfigurationen <b>Schützenmanager</b> anklicken (eventuell nach unten scrollen). Alle Felder füllen sich.</li>
+        <li><b>Durchsuchen</b> → die Datei des Wettkampfs doppelklicken (der Ordner öffnet sich direkt)</li>
+        <li><b>Start</b>. Unten steht „Found new competition …“ und je Schütze eine Zeile. Fenster schließen.</li>
+        <li><i>Wettkampf → Öffnen</i> → Reiter <b>Einzelwettbewerbe</b> → ganz oben steht der Wettkampf (als Datum steht die Uhrzeit des Imports) → Öffnen.</li>
+        <li>Die Stände liegen unter <i>Wettkampf → Standbelegung</i> beim Durchgang mit Datum und Uhrzeit des Wettkampfs.</li>
+      </ol></li>
+    <li><b>Aufstellung hat sich nach dem Import geändert?</b> In OpticScore den Wettkampf löschen (<i>Öffnen → Einzelwettbewerbe → Löschen</i>) und in der <i>Standbelegung</i> den alten Durchgang mit dem Papierkorb entfernen, dann neu importieren. Der Durchgang bleibt sonst stehen.</li>
   </ol>
-  <p class="tip">Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Der Schlüssel wird nur über <code>https://</code> geschickt (<code>http://</code> nur im eigenen Netz). Entfernen: <code>…\disag-abruf.ps1 -Entfernen</code></p>
+  <p class="tip">OpticScore legt importierte Wettkämpfe immer als <b>Einzelwettbewerb</b> an; einen Import als Rundenwettkampf oder einen Import ganz ohne Klick bietet OpticScore nicht an. Der Schlüssel erlaubt nur, diese Startlisten zu lesen. Am Laptop liegt er verschlüsselt (nur für den Windows-Benutzer lesbar). Neuer Schlüssel = alter ungültig. Der Schlüssel wird nur über <code>https://</code> geschickt (<code>http://</code> nur im eigenen Netz). Entfernen: <code>…\disag-abruf.ps1 -Entfernen</code></p>
 </details>
 {% endif %}
 {% endblock %}
