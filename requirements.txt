@@ -4,4 +4,4 @@ Pillow==13.*
 # Passkeys, Push-Benachrichtigungen
 cryptography==50.*
 # Text aus PDFs lesen (Anleitungen importieren)
-pypdf==6.*
+pypdf==7.*
