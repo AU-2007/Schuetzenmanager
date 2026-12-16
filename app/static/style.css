@@ -777,7 +777,8 @@ fieldset.plain legend { padding: 0; margin-bottom: 4px; }
 .proxy-form:has(input[name=via][value=tunnel]:checked) .nur-direkt { display: none; }
 .proxy-form:has(input[name=tls][value=auto]:not(:checked)) .nur-auto { display: none; }
 .proxy-form:has(input[name=tls][value=eigen]:not(:checked)) .nur-eigen { display: none; }
-.proxy-form:has(input[name=on]:not(:checked)) fieldset { opacity: .55; }
+.proxy-form:has(input[name=on]:not(:checked)) fieldset { border-left: 3px dashed var(--line-2); padding-left: 12px; }
+.proxy-form:has(input[name=on]:not(:checked)) fieldset > legend::after { content: " (gilt erst, wenn Caddy an ist)"; font-weight: 400; color: var(--muted); font-size: .85em; }
 .cert-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); }
 .cert-box.warn { background: var(--warn-soft, #fff4d6); }
 .logo-preview { display: flex; gap: 12px; align-items: center; }
@@ -1475,3 +1476,29 @@ a.menu-head.on { background: var(--ok-soft); }
   .menu-tiles { display: grid; }
   .usermenu .mi { padding: 11px 12px; }
 }
+/* Handy: Leiste unten mit den Hauptbereichen */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  .tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: var(--card); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 20px rgba(22, 32, 26, .06); }
+  .tab { display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border-radius: var(--r-ctl); color: var(--muted);
+    font: inherit; font-stretch: 78%; font-size: .74rem; font-weight: 650; line-height: 1.1; background: none; border: 0; cursor: pointer;
+    min-height: 52px; -webkit-tap-highlight-color: transparent; }
+  .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tab span { white-space: nowrap; }
+  .tab:hover { text-decoration: none; color: var(--ink); }
+  .tab.on { color: var(--green-2); }
+  .tab.on svg { stroke-width: 2.2; }
+  a.tab.on { background: var(--ok-soft); }
+  main.wrap { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .flashes.toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  /* Header: nur noch Konto-Knopf, Burger-Symbol nicht nötig */
+  .usermenu .burger { display: none; }
+  /* Menü über der Leiste */
+  .usermenu .menu { max-height: calc(100vh - 62px - 76px); max-height: calc(100dvh - 62px - 76px); }
+}
+@media print { .tabbar { display: none !important; } }
+/* Caddy-Seite */
+.proxy-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; }
+.proxy-status a { margin-left: auto; }

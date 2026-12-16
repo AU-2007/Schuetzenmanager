@@ -49,7 +49,7 @@ docker compose logs --tail 50
 auf demselben Server laufen, dann `docker compose up -d`.
 
 **Caddy holt kein Zertifikat.** Die Domain muss per DNS-A-Eintrag auf den Server zeigen, und die Ports 80 und 443 müssen
-von außen erreichbar sein. Den Stand zeigt *Wartung → Caddy (Proxy)*.
+von außen erreichbar sein. Den Stand zeigt *App-Einstellungen → Server & Wartung → Caddy (Proxy)*.
 
 **Die Wartungsknöpfe tun nichts.** Der Wartungsdienst fehlt. Einmal `sudo bash scripts/einrichten.sh` ausführen.
 

@@ -43,7 +43,7 @@
     <details class="card help">
       <summary>Profil, Profilbild, Darstellung, Passwort</summary>
       <ol>
-        <li>Oben rechts auf deinen Namen (am Handy auf ☰) → <a href="{{ url_for('profile') }}">Profil &amp; Einstellungen</a>. Links bzw. oben steht die Seitenleiste „Mein Konto“ mit allen Unterseiten.</li>
+        <li>Oben rechts auf deinen Namen (am Handy unten auf „Menü“) → <a href="{{ url_for('profile') }}">Profil &amp; Einstellungen</a>. Links bzw. oben steht die Seitenleiste „Mein Konto“ mit allen Unterseiten.</li>
         <li>Dort: Statistik, Profilbild, <b>Darstellung</b> (hell/dunkel, Farbe) und <b>Passwort ändern</b>.</li>
       </ol>
       <p class="tip">Passwort vergessen? Der Admin kann ein neues setzen. Danach wirst du auf allen Geräten abgemeldet.</p>
@@ -333,7 +333,7 @@
     <details class="card help" id="hilfe-proxy">
       <summary>Caddy (Proxy) einrichten: Domains, Zertifikat, Regeln</summary>
       <ol>
-        <li><a href="{{ url_for('admin_maintenance') }}#proxy">Wartung → Caddy (Proxy)</a>. Ohne Haken bei <b>Caddy benutzen</b> geht der Tunnel direkt auf die App. Für die meisten Vereine reicht das.</li>
+        <li><a href="{{ url_for('admin_proxy') }}">App-Einstellungen → Server &amp; Wartung → Caddy (Proxy)</a>. Ohne Haken bei <b>Caddy benutzen</b> geht der Tunnel direkt auf die App. Für die meisten Vereine reicht das.</li>
         <li><b>Über den Cloudflare Tunnel</b>: Cloudflare macht HTTPS, Caddy setzt nur die Regeln um. Danach im Cloudflare-Dashboard das Tunnel-Ziel auf <code>http://localhost:8080</code> stellen.</li>
         <li><b>Direkt aus dem Internet</b> (Server ohne Tunnel): Domains eintragen und das Zertifikat wählen: <b>automatisch</b> (Let's Encrypt, kostenlos), <b>eigenes</b> (z. B. Cloudflare-Origin-Zertifikat einfügen) oder <b>selbst signiert</b> zum Testen. Danach kommt man nur noch über <code>https://</code> und diese Domains auf die App. Aufrufe per IP-Adresse oder über Port 8000 werden abgelehnt, auch wenn die Ports in der Firewall offen sind.</li>
         <li><b>Übernehmen</b>. Oben in dem Bereich steht danach, bis wann das Zertifikat gilt.</li>

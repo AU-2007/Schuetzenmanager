@@ -197,8 +197,8 @@ Die App gehört nur mit HTTPS ins Internet. Dafür gibt es drei kostenlose Wege:
 | Weg | Wann sinnvoll | Einrichtung |
 |---|---|---|
 | **Cloudflare Tunnel** (empfohlen) | Server zu Hause, kein offener Port | Tunnel auf `http://localhost:8000` zeigen lassen, `BIND_IP=127.0.0.1`, `TRUST_PROXY=1`, `COOKIE_SECURE=1` |
-| **Caddy hinter dem Tunnel** | Zusätzliche Regeln (z. B. Wartung nur aus dem Vereinsnetz) | In der App unter *Wartung → Caddy*, Tunnel-Ziel auf `http://localhost:8080` |
-| **Caddy direkt** | VPS ohne Tunnel | In der App unter *Wartung → Caddy*: Domains + Zertifikat (Let's Encrypt automatisch) |
+| **Caddy hinter dem Tunnel** | Zusätzliche Regeln (z. B. Wartung nur aus dem Vereinsnetz) | In der App unter *App-Einstellungen → Caddy (Proxy)*, Tunnel-Ziel auf `http://localhost:8080` |
+| **Caddy direkt** | VPS ohne Tunnel | In der App unter *App-Einstellungen → Caddy (Proxy)*: Domains + Zertifikat (Let's Encrypt automatisch) |
 
 <details>
 <summary><b>VPS mit Caddy von Hand einrichten</b></summary>
@@ -206,7 +206,7 @@ Die App gehört nur mit HTTPS ins Internet. Dafür gibt es drei kostenlose Wege:
 1. DNS: Einen A-Eintrag (z. B. `mannschaft.meinverein.de`) auf die IP des VPS setzen.
 2. Firewall: Nur die Ports 22, 80 und 443 öffnen (`ufw allow OpenSSH; ufw allow 80; ufw allow 443/tcp; ufw allow 443/udp; ufw enable`).
 3. Den [Einzeiler](#mit-einer-zeile-installieren) ausführen und 3 (eigene Domain) wählen. Mehr ist nicht nötig.
-4. Wer von Hand installiert hat, stellt es in der App unter *Wartung → Caddy (Proxy)* ein: „Caddy benutzen“, „Direkt aus dem
+4. Wer von Hand installiert hat, stellt es in der App unter *App-Einstellungen → Server & Wartung → Caddy (Proxy)* ein: „Caddy benutzen“, „Direkt aus dem
    Internet“, Domain eintragen, Zertifikat „Automatisch“ und *Übernehmen*. Nach etwa einer Minute ist die App unter
    `https://<DOMAIN>` erreichbar.
 

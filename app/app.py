@@ -4892,6 +4892,16 @@ def admin_maintenance():
                            versions=versions, backups=[b for b in maint.get("backups") or [] if isinstance(b, dict)],
                            vers=module_versions(maint), built=image_built_at(), ACTIONS=JOB_ACTIONS,
                            CONFIRM=JOB_CONFIRM, STATES=JOB_STATES, runner=os.path.isdir(os.path.join(JOBS_DIR, "queue")),
+                           proxy=dict(PROXY_DEFAULT, **(maint.get("proxy") or {})))
+
+
+@app.route("/admin/caddy")
+@admin_required
+def admin_proxy():
+    """Caddy (Proxy): eigene Seite in den App-Einstellungen."""
+    maint = maintenance_status() or {}
+    active = next((j for j in job_list() if j.get("state") in ("queued", "running")), None)
+    return render_template("caddy.html", maint=maint, active=active, runner=os.path.isdir(os.path.join(JOBS_DIR, "queue")),
                            proxy=dict(PROXY_DEFAULT, **(maint.get("proxy") or {})), PROXY_TLS=PROXY_TLS,
                            proxy_cert=maint.get("proxy_cert") if isinstance(maint.get("proxy_cert"), dict) else None,
                            client_ip=request.remote_addr or "")
@@ -4933,7 +4943,7 @@ def admin_job_create():
         param, err = proxy_param(form, request.remote_addr or "")
         if err:
             flash(err, "error")
-            return redirect(back + "#proxy")
+            return redirect(url_for("admin_proxy"))
     else:
         param = ""
     if action in JOB_CONFIRM and request.form.get("confirm", "").strip().upper() != JOB_CONFIRM[action]:
@@ -5055,7 +5065,7 @@ def settings_nav():
         ("Server & Wartung", "settings", [
             admin and it("Wartung & Updates", "admin_maintenance", desc="Updates, Neustart, Zurückrollen"),
             admin and it("Zeitpläne & Sicherungen", "cfg_page", bereich="server", desc="Wann gesichert und aktualisiert wird"),
-            admin and it("Caddy (Proxy)", "admin_maintenance", anchor="#proxy", desc="Domain und HTTPS"),
+            admin and it("Caddy (Proxy)", "admin_proxy", desc="HTTPS, Domains, Zugriff auf die Wartung"),
             admin and it("UniFi-Abgleich", "doc_unifi", desc="Netzwerk-Doku aus dem UniFi-Controller"),
         ]),
     ]

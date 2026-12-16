@@ -27,7 +27,7 @@ Das richtet ein:
 - dieselben Schritte einzeln, dazu *Server neu starten*
 - **Zurückrollen** auf eine der letzten 15 App-Versionen (Bestätigung mit „ZURÜCK“)
 - **Sicherung einspielen** (Bestätigung mit „EINSPIELEN“, der aktuelle Stand wird vorher gesichert)
-- **Caddy (Proxy)**, siehe [Erreichbarkeit und Caddy](Erreichbarkeit-und-Caddy)
+- **Caddy (Proxy)** hat eine eigene Seite unter App-Einstellungen → Server & Wartung, siehe [Erreichbarkeit und Caddy](Erreichbarkeit-und-Caddy)
 - Versionen aller Pakete; wo es eine neuere gibt, ist sie markiert
 
 Die Ausgabe läuft live mit. Es läuft immer nur ein Auftrag.

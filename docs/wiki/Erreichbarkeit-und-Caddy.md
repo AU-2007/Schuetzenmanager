@@ -21,7 +21,7 @@ Die App gehört nur mit HTTPS ins Internet. Port 8000 sollte nie direkt freigege
 
 ## Caddy über die App einrichten
 
-Unter *Wartung → Caddy (Proxy)*:
+Unter *App-Einstellungen → Server & Wartung → Caddy (Proxy)*:
 
 - **Caddy benutzen:** an oder aus
 - **Wie kommen die Anfragen an?**

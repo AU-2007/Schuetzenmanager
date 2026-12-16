@@ -1,7 +1,7 @@
 # Für Schützen
 
-Oben rechts auf deinen Namen (am Handy auf ☰) öffnet das Menü: oben die vier Bereiche Übersicht, Termine, Events und
-Mannschaften, darunter *Mein Konto*. Dort gibt es eine Seitenleiste mit Profilbild & Darstellung, Abwesenheit,
+Oben rechts auf deinen Namen (am Handy unten auf „Menü“) öffnet das Menü mit *Mein Konto*. Am Handy
+stehen die vier Bereiche Übersicht, Termine, Events und Mannschaften als Leiste unten, mit einem Daumentipp erreichbar. Dort gibt es eine Seitenleiste mit Profilbild & Darstellung, Abwesenheit,
 Benachrichtigungen, Handy-Kalender, Meine Statistik, Sicherheit & Anmeldung und Passwort ändern.
 
 ## Zu- oder absagen

@@ -147,7 +147,9 @@ sqlite3.connect(tmp + "/t.db").execute("UPDATE users SET must_change_pw=0").conn
 c = app.test_client(); c.get("/login")
 with c.session_transaction() as s: s["csrf"] = "t"
 c.post("/login", data={"username": "admin", "password": "adminpass1", "csrf": "t"})
-b = c.get("/admin/wartung").get_data(as_text=True)
+check('id="proxy"' not in c.get("/admin/wartung").get_data(as_text=True), "caddy no longer on maintenance page")
+b = c.get("/admin/caddy").get_data(as_text=True)
+check("cfg-side" in b and 'class="set-item on"' in b and "Caddy steht vor der App" in b, "own caddy page in settings")
 check('id="proxy"' in b and "Caddy benutzen" in b and "Über den Cloudflare Tunnel" in b and "Standardwerte" in b, "maintenance shows caddy")
 def job(**form):
     for x in os.listdir(os.path.join(tmp, "jobs", "queue")): os.unlink(os.path.join(tmp, "jobs", "queue", x))

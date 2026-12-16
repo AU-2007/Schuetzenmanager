@@ -41,7 +41,7 @@ last_id = lambda: db.execute("SELECT MAX(id) FROM events").fetchone()[0]
 
 # ---- Menü: eigener Reiter, Burger-Markup
 b = anna.get("/").get_data(as_text=True)
-check('href="/veranstaltungen"' in b and ">Events</a>" in b and 'class="burger"' in b and "menu-nav" in b, "nav tab + burger")
+check('href="/veranstaltungen"' in b and ">Events</a>" in b and 'class="tabbar"' in b and "<span>Events</span>" in b, "nav tab + bottom bar")
 
 # ---- Rechte zum Anlegen
 check(anna.get("/veranstaltungen/neu").status_code == 403, "shooter cannot create")
