@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "config_layout.html" %}
 {% block title %}{{ 'Benutzer bearbeiten' if user and user.id else 'Neuer Benutzer' }}{% endblock %}
-{% block content %}
+{% block cfg %}
 <p><a href="{{ url_for('users') }}" class="back">← Benutzer</a></p>
 <h1>{{ user.name if user and user.id else 'Neuer Benutzer' }}{% if user and user.id and not user.active %} <span class="pill av-nein">gesperrt</span>{% endif %}</h1>
 {% set self_edit = user and user.id == me.id %}

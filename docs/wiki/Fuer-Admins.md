@@ -139,17 +139,26 @@ Eigene Erklärungen gehören auf eine eigene Seite.
 
 Passwörter gehören nicht ins Handbuch, sondern in einen Passwort-Tresor.
 
-## App-Konfiguration
+## App-Einstellungen
 
-*Menü → Verwaltung → App-Konfiguration* bündelt alle Einstellungen mit einer Seitenleiste: Darstellung (Standardfarbe und
--modus für neue Benutzer), Aufbewahrung (Handbuch-Versionen, Protokolle), Vereinsdaten & E-Mail, Benutzer, DISAG-Laptop,
-Zeitpläne & Sicherungen (Uhrzeiten, Anzahl Sicherungen, automatische Wartung, Neustart), Wartung, Caddy und UniFi-Abgleich.
+*Menü (oben rechts auf deinen Namen) → App-Einstellungen* bündelt alles in einer Seitenleiste, nach Themen geordnet:
+
+- **Verein:** Vereinsdaten & Logo, E-Mail-Versand, Darstellung (Standardfarbe und -modus für neue Benutzer)
+- **Mitglieder:** Benutzer, Trainingsgruppen, Mitglieder importieren
+- **Sportbetrieb:** Gegner, Trainingszeiten, Saisonauswertung, neue Saison
+- **Schießstand:** DISAG-Laptop
+- **Daten & Protokoll:** Aufbewahrung (Handbuch-Versionen, Protokolle), Protokoll
+- **Server & Wartung:** Wartung & Updates, Zeitpläne & Sicherungen, Caddy (Proxy), UniFi-Abgleich
+
+Die Startseite *Alle Bereiche* zeigt alles auf einen Blick. Mannschaftsführer und Trainer sehen im Menü stattdessen
+*Verwaltung* mit ihren Bereichen (Gegner und Saisonauswertung bzw. Trainingszeiten). Die Wartung steht nicht mehr in der
+Leiste oben.
 
 ### DISAG-Laptop
 
 Der Laptop der DISAG-Anlage holt sich die Startlisten (mit Standbelegung) kommender Heimwettkämpfe selbst ab:
 
-1. *App-Konfiguration → DISAG-Laptop*: einschalten, **Schlüssel erzeugen**, **Programm für den Laptop** herunterladen.
+1. *App-Einstellungen → DISAG-Laptop*: einschalten, **Schlüssel erzeugen**, **Programm für den Laptop** herunterladen.
 2. Am Laptop (normaler Benutzer): `powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten`, Schlüssel einfügen
    und die Fragen beantworten (Enter übernimmt den Vorschlag):
 

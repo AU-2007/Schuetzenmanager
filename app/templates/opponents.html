@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "config_layout.html" %}
 {% block title %}Gegner{% endblock %}
-{% block content %}
+{% block cfg %}
 <div class="head-row">
   <h1>Gegner</h1>
   <a class="btn small-btn" href="{{ url_for('csv_import', kind='gegner') }}">Aus Datei importieren</a>

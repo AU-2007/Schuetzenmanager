@@ -1424,3 +1424,29 @@ p a:not(.btn):hover { text-decoration-color: currentColor; }
 .todo-x .x:hover { background: var(--red-soft); }
 .setup-show { margin: 6px 0 0; }
 .setup-show .linkbtn { margin: 0; }
+/* App-Einstellungen: Seitenleiste mit Oberpunkten und Unterpunkten */
+.set-side nav { gap: 2px; }
+.set-home { display: block; padding: 7px 10px; font-weight: 650; }
+.set-group { display: grid; gap: 1px; padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--line); }
+.set-head { display: flex; align-items: center; gap: 8px; padding: 2px 10px 4px; font-stretch: 88%; font-weight: 760; font-size: .95rem; color: var(--ink); }
+.set-head .ico { width: 18px; height: 18px; fill: none; stroke: var(--green-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.set-item { display: block; margin-left: 18px; padding: 6px 10px 6px 12px; border-left: 2px solid var(--line); border-radius: 0 7px 7px 0 !important; font-size: .92rem; }
+.set-item.on { border-left-color: var(--gold); }
+.set-side nav a.set-home.on { background: var(--ok-soft); }
+.set-overview { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: 8px; }
+.set-card { padding: 14px 16px; }
+.set-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 1.12rem; }
+.set-card h2 .ico { width: 20px; height: 20px; fill: none; stroke: var(--green-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.set-card ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.set-card li a { display: grid; gap: 1px; padding: 8px 0; border-top: 1px solid var(--line); color: var(--ink); }
+.set-card li:first-child a { border-top: 0; }
+.set-card li a b { color: var(--green-2); font-weight: 650; }
+.set-card li a:hover b { text-decoration: underline; }
+.set-card li a:hover { text-decoration: none; }
+/* Benutzermenü: Kopf führt zum Profil */
+a.menu-head { color: var(--ink); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+a.menu-head:hover { text-decoration: none; background: var(--ok-soft); }
+/* Benutzerfilter neben der Seitenleiste: Suche über die ganze Breite, Auswahlfelder darunter */
+.cfg-layout .user-filter { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.cfg-layout .user-filter input[type=search] { grid-column: 1 / -1; }
+a.menu-head.on { background: var(--ok-soft); }

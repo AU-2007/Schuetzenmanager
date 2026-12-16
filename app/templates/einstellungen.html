@@ -1,0 +1,16 @@
+{% extends "config_layout.html" %}
+{% block title %}{{ 'App-Einstellungen' if me.role == 'admin' else 'Verwaltung' }}{% endblock %}
+{% block cfg %}
+<h1>{{ 'App-Einstellungen' if me.role == 'admin' else 'Verwaltung' }}</h1>
+<p class="muted">{{ 'Alles, was den Verein, die Mitglieder und den Server betrifft.' if me.role == 'admin' else 'Was du in deiner Rolle verwalten kannst.' }}</p>
+<div class="set-overview">
+  {% for g in settings_nav() %}
+  <section class="card set-card">
+    <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{{ g.icon }}</svg>{{ g.title }}</h2>
+    <ul>
+      {% for i in g["items"] %}<li><a href="{{ i.url }}"><b>{{ i.label }}</b>{% if i.desc %}<span class="muted small">{{ i.desc }}</span>{% endif %}</a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

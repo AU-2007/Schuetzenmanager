@@ -63,7 +63,7 @@ function Log([string]$Text) {
 
 # Der Schlüssel darf nur verschlüsselt übertragen werden: https, oder http nur im eigenen Netz
 function Pruefe-Server {
-    if ($Server -like '*__SERVER*') { throw 'Bitte das Programm aus der App herunterladen (App-Konfiguration -> DISAG-Laptop).' }
+    if ($Server -like '*__SERVER*') { throw 'Bitte das Programm aus der App herunterladen (App-Einstellungen -> DISAG-Laptop).' }
     $u = [Uri]$Server
     if ($u.Scheme -eq 'https') { return }
     $h = $u.Host

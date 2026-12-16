@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "config_layout.html" %}
 {% block title %}{{ 'Schützen' if kind == 'schuetzen' else 'Gegner' }} importieren{% endblock %}
-{% block content %}
+{% block cfg %}
 <p><a href="{{ url_for('club') if me.role == 'admin' else url_for('opponents') }}" class="back">← zurück</a></p>
 <h1>{{ 'Schützen' if kind == 'schuetzen' else 'Gegner' }} importieren</h1>
 

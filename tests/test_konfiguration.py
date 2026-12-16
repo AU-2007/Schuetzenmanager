@@ -24,9 +24,21 @@ adm, mf = login("admin", "adminpass1"), login("mf", "passwort12")
 
 # ---- Menü und Seitenleiste
 r = adm.get("/")
-check("App-Konfiguration" in txt(r) and "/admin/konfiguration" in txt(r), "menu entry")
-check("App-Konfiguration" not in txt(mf.get("/")), "not for leaders")
-check(adm.get("/admin/konfiguration").headers["Location"].endswith("/admin/konfiguration/darstellung"), "home redirects")
+check("App-Einstellungen" in txt(r) and "/admin/konfiguration" in txt(r), "menu entry")
+check(">Wartung</a>" not in txt(r), "Wartung no longer in the top bar")
+b = txt(mf.get("/"))
+check("App-Einstellungen" not in b and ">Verwaltung<" in b, "leaders get Verwaltung")
+b = txt(adm.get("/admin/konfiguration"))
+for grp in ("Verein", "Mitglieder", "Sportbetrieb", "Schießstand", "Daten &amp; Protokoll", "Server &amp; Wartung"):
+    check(f"</svg>{grp}</h2>" in b, "overview group " + grp)
+b = txt(mf.get("/admin/konfiguration"))
+check("Gegner" in b and "Saisonauswertung" in b and ">Benutzer<" not in b and ">Wartung &amp; Updates<" not in b, "leader overview filtered")
+for url in ("/benutzer", "/gruppen", "/admin/protokoll", "/mannschaften/neue-saison", "/import/schuetzen"):
+    check("cfg-side" in txt(adm.get(url)), "sidebar on " + url)
+for url in ("/gegner", "/auswertung"):
+    b = txt(mf.get(url))
+    check("cfg-side" in b and "Benutzer" not in b.split("cfg-side")[1].split("</aside>")[0], "leader sidebar on " + url)
+check('class="set-item on"' in txt(adm.get("/benutzer/1")), "user edit marks Benutzer active")
 for url in ("/admin/konfiguration/darstellung", "/admin/konfiguration/aufbewahrung", "/admin/konfiguration/server",
             "/verein", "/admin/wartung", "/anleitungen/unifi"):
     b = txt(adm.get(url))

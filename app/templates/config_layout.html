@@ -1,27 +1,20 @@
 {% extends "base.html" %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
-{% set ep = request.endpoint %}
-{% set bereich = bereich or '' %}
-{% macro item(href, icon, label, on) %}<a class="doc-nav-item {{ 'on' if on }}" href="{{ href }}" {{ 'aria-current=page' if on }}>{{ ico(icon) }}<span>{{ label }}</span></a>{% endmacro %}
+{% set nav = settings_nav() %}
+{% set title = 'App-Einstellungen' if me.role == 'admin' else 'Verwaltung' %}
 <div class="doc-layout cfg-layout">
   <aside class="doc-aside">
-    <details class="doc-side card" open id="cfg-side">
-      <summary>App-Konfiguration</summary>
-      <nav aria-label="App-Konfiguration">
-        <div class="doc-nav-sep">App</div>
-        {{ item(url_for('cfg_page', bereich='darstellung'), 'image', 'Darstellung', ep == 'cfg_page' and bereich == 'darstellung') }}
-        {{ item(url_for('cfg_page', bereich='aufbewahrung'), 'history', 'Aufbewahrung', ep == 'cfg_page' and bereich == 'aufbewahrung') }}
-        <div class="doc-nav-sep">Verein</div>
-        {{ item(url_for('club'), 'book', 'Vereinsdaten & E-Mail', ep == 'club') }}
-        {{ item(url_for('users'), 'lock', 'Benutzer', ep in ('users', 'user_edit')) }}
-        <div class="doc-nav-sep">Schießstand</div>
-        {{ item(url_for('cfg_page', bereich='disag'), 'download', 'DISAG-Laptop', ep == 'cfg_page' and bereich == 'disag') }}
-        <div class="doc-nav-sep">Server</div>
-        {{ item(url_for('cfg_page', bereich='server'), 'settings', 'Zeitpläne & Sicherungen', ep == 'cfg_page' and bereich == 'server') }}
-        {{ item(url_for('admin_maintenance'), 'download', 'Wartung & Updates', ep == 'admin_maintenance') }}
-        {{ item(url_for('admin_maintenance') ~ '#proxy', 'shield', 'Caddy (Proxy)', False) }}
-        {{ item(url_for('doc_unifi'), 'share', 'UniFi-Abgleich', ep == 'doc_unifi') }}
+    <details class="doc-side card set-side" open id="cfg-side">
+      <summary>{{ title }}</summary>
+      <nav aria-label="{{ title }}">
+        <a class="set-home {{ 'on' if request.endpoint == 'cfg_home' }}" href="{{ url_for('cfg_home') }}" {{ 'aria-current=page' if request.endpoint == 'cfg_home' }}>Alle Bereiche</a>
+        {% for g in nav %}
+        <div class="set-group">
+          <div class="set-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{{ g.icon }}</svg>{{ g.title }}</div>
+          {% for i in g["items"] %}<a class="set-item {{ 'on' if i.on }}" href="{{ i.url }}" {{ 'aria-current=page' if i.on }}>{{ i.label }}</a>{% endfor %}
+        </div>
+        {% endfor %}
       </nav>
     </details>
   </aside>

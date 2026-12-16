@@ -253,31 +253,32 @@
       <p>Auf der Startseite steht eine Liste <b>Einrichtung</b> mit allem, was noch fehlt: Vereinsname, Logo, zweiter Faktor für dich, Mitglieder, Mannschaften mit Mannschaftsführer, Mailversand und die erste Sicherung. Jeder Punkt führt direkt zur richtigen Seite. Ist alles erledigt, verschwindet die Liste.</p>
     </details>
     <details class="card help" id="hilfe-konfiguration">
-      <summary>App-Konfiguration: alle Einstellungen an einem Ort</summary>
-      <p>Im Menü oben rechts unter <b>Verwaltung → <a href="{{ url_for('cfg_home') }}">App-Konfiguration</a></b>. Links steht eine Seitenleiste mit allen Bereichen:</p>
+      <summary>App-Einstellungen: alle Einstellungen an einem Ort</summary>
+      <p>Oben rechts auf deinen Namen → <b><a href="{{ url_for('cfg_home') }}">App-Einstellungen</a></b>. Die Seitenleiste ist nach Themen geordnet:</p>
       <ul>
-        <li><b>Darstellung:</b> Standard-Modus und Standardfarbe für neue Benutzer und die Anmeldeseite, auf Wunsch für alle.</li>
-        <li><b>Aufbewahrung:</b> wie viele Versionen und Sicherungen das Handbuch je Seite aufhebt und wie lange die Protokolle bleiben.</li>
-        <li><b>Vereinsdaten &amp; E-Mail</b> und <b>Benutzer</b>.</li>
-        <li><b>Zeitpläne &amp; Sicherungen:</b> Uhrzeit der täglichen Sicherung, wie viele Sicherungen bleiben, wann die automatische Wartung läuft, ob dabei neue App-Versionen kommen und wann der Server nach Kernel-Updates neu startet.</li>
-        <li><b>DISAG-Laptop:</b> Startlisten mit Standbelegung landen von selbst auf dem Laptop der DISAG-Anlage.</li>
-        <li><b>Wartung &amp; Updates</b>, <b>Caddy (Proxy)</b> und <b>UniFi-Abgleich</b>.</li>
+        <li><b>Verein:</b> Vereinsdaten &amp; Logo, E-Mail-Versand, Darstellung (Standardfarbe und Hell/Dunkel für neue Benutzer).</li>
+        <li><b>Mitglieder:</b> Benutzer, Trainingsgruppen, Mitglieder aus einer CSV-Datei importieren.</li>
+        <li><b>Sportbetrieb:</b> Gegner, Trainingszeiten, Saisonauswertung, neue Saison.</li>
+        <li><b>Schießstand:</b> DISAG-Laptop (Startlisten landen von selbst in OpticScore).</li>
+        <li><b>Daten &amp; Protokoll:</b> Aufbewahrung, Anmelde- und Fehlerprotokoll.</li>
+        <li><b>Server &amp; Wartung:</b> Wartung &amp; Updates, Zeitpläne &amp; Sicherungen, Caddy (Proxy), UniFi-Abgleich.</li>
       </ul>
+      <p class="tip">Mannschaftsführer und Trainer sehen dort unter <b>Verwaltung</b> nur ihre Bereiche, z. B. Gegner, Saisonauswertung oder Trainingszeiten.</p>
       <p class="tip">Zeitpläne gehen als Auftrag an den Server; das Ergebnis steht danach unter Wartung &amp; Updates.</p>
     </details>
     <details class="card help" id="hilfe-disag-laptop">
       <summary>Startlisten automatisch auf den DISAG-Laptop</summary>
-      <p>Unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Konfiguration → DISAG-Laptop</a> einschalten, einen Geräteschlüssel erzeugen und das Programm für den Laptop herunterladen. Am Laptop einmal <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code> ausführen und den Schlüssel einfügen.</p>
+      <p>Unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Einstellungen → DISAG-Laptop</a> einschalten, einen Geräteschlüssel erzeugen und das Programm für den Laptop herunterladen. Am Laptop einmal <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code> ausführen und den Schlüssel einfügen.</p>
       <p>Beim Einrichten fragt das Programm nach dem Ordner (Vorschlag <code>C:\DISAG-Import</code>), wann abgerufen wird (regelmäßig alle N Minuten, nur einmal nach der Windows-Anmeldung oder nur von Hand über eine Desktop-Verknüpfung), ob alte Startlisten gelöscht werden und ob die Verknüpfung „DISAG-Startlisten holen“ auf den Desktop soll. Enter übernimmt jeweils den Vorschlag. Ändern geht später mit <code>-Einstellungen</code> statt <code>-Einrichten</code>, ohne den Schlüssel neu einzugeben.</p>
       <p>Der Laptop holt die Startlisten aller Heimwettkämpfe, die eine Uhrzeit und eine Standbelegung haben. Wird die Standbelegung geändert, wird die Datei beim nächsten Abruf ersetzt. Vorbei gegangene Wettkämpfe verschwinden, wenn das Löschen eingeschaltet ist.</p>
       <p><b>In OpticScore je Wettkampf:</b> <i>Wettkampf → Import / Export → Wettkampfdaten importieren</i> → bei Konfigurationen <b>Schützenmanager</b> anklicken → <b>Durchsuchen</b> → Datei doppelklicken → <b>Start</b>. Danach <i>Wettkampf → Öffnen → Einzelwettbewerbe</i>, der Wettkampf steht ganz oben. Die Stände liegen unter <i>Standbelegung</i> beim Durchgang des Wettkampfs.</p>
-      <p>Hat sich die Aufstellung nach dem Import geändert: den Wettkampf in OpticScore löschen, in der Standbelegung den alten Durchgang entfernen und neu importieren. Die einmalige Einrichtung der Konfiguration steht unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Konfiguration → DISAG-Laptop</a>.</p>
+      <p>Hat sich die Aufstellung nach dem Import geändert: den Wettkampf in OpticScore löschen, in der Standbelegung den alten Durchgang entfernen und neu importieren. Die einmalige Einrichtung der Konfiguration steht unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Einstellungen → DISAG-Laptop</a>.</p>
       <p class="tip">Hat der Laptop sonst kein Internet, braucht er in der Firewall nur eine Freigabe zur Adresse der App über HTTPS.</p>
     </details>
     <details class="card help" id="hilfe-mail">
       <summary>E-Mail-Versand einrichten</summary>
       <ol>
-        <li><a href="{{ url_for('club') }}#email">App-Konfiguration → Vereinsdaten &amp; E-Mail</a>, Abschnitt E-Mail-Versand.</li>
+        <li><a href="{{ url_for('club') }}#email">App-Einstellungen → Vereinsdaten &amp; E-Mail</a>, Abschnitt E-Mail-Versand.</li>
         <li>Die Zugangsdaten eines Postfachs eintragen (Server, Port, Benutzer, Passwort, Absender). Die stehen beim Mail-Anbieter meist unter „SMTP“ oder „E-Mail-Programm einrichten“. Typisch: Port 587 mit STARTTLS.</li>
         <li><b>Speichern</b>, dann <b>Test-Mail schicken</b>.</li>
       </ol>

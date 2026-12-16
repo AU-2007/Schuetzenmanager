@@ -652,7 +652,7 @@ def init_db():
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
-    # Neue Benutzer bekommen das in der App-Konfiguration gewählte Standard-Design
+    # Neue Benutzer bekommen das in den App-Einstellungen gewählte Standard-Design
     conn.execute("""CREATE TRIGGER IF NOT EXISTS users_default_look AFTER INSERT ON users BEGIN
         UPDATE users SET theme = COALESCE((SELECT value FROM settings WHERE key='default_theme'), theme),
                          accent = COALESCE((SELECT value FROM settings WHERE key='default_accent'), accent)
@@ -764,7 +764,7 @@ def setting(key, default=""):
     return r["value"] if r else default
 
 
-# Zahlen-Einstellungen der App-Konfiguration: Schlüssel -> (Bezeichnung, Standard, min, max, Erklärung)
+# Zahlen-Einstellungen der App-Einstellungen: Schlüssel -> (Bezeichnung, Standard, min, max, Erklärung)
 CFG_NUMS = {
     "doc_rev_keep": ("Versionen je Handbuch-Seite", 3, 1, 20,
                      "Frühere Fassungen, die beim Speichern automatisch aufgehoben werden. Eigene Sicherungen zählen nicht mit."),
@@ -778,7 +778,7 @@ CFG_NUMS = {
 
 
 def cfg_int(key, conn=None):
-    """Zahl aus der App-Konfiguration, immer innerhalb der erlaubten Grenzen."""
+    """Zahl aus den App-Einstellungen, immer innerhalb der erlaubten Grenzen."""
     _label, default, lo, hi, _hint = CFG_NUMS[key]
     try:
         if conn is not None:
@@ -4917,7 +4917,7 @@ def admin_job_create():
     return redirect(url_for("admin_maintenance", auftrag=jid) + "#auftrag")
 
 
-# ---------------------------------------------------------------- App-Konfiguration
+# ---------------------------------------------------------------- App-Einstellungen
 ZEITPLAN_DEFAULT = {"tage": 14, "neubau": 3, "manuell": 5, "sicherung": "03:15", "pruefung": "06:30", "wartung_an": True,
                     "wartung_tag": "Sun", "wartung_zeit": "04:00", "app_update": True, "neustart": "04:30"}
 ZEITPLAN_DAYS = {"Mon": "Montag", "Tue": "Dienstag", "Wed": "Mittwoch", "Thu": "Donnerstag", "Fri": "Freitag",
@@ -4968,9 +4968,64 @@ def zeitplan_now(maint):
 
 
 @app.route("/admin/konfiguration")
-@admin_required
+@login_required
 def cfg_home():
-    return redirect(url_for("cfg_page", bereich="darstellung"))
+    """Startseite der App-Einstellungen: alle Bereiche, die die Rolle sehen darf, auf einen Blick."""
+    if not settings_nav():
+        abort(403)
+    return render_template("einstellungen.html")
+
+
+def settings_nav():
+    """Seitenleiste der App-Einstellungen: Oberpunkte mit Unterpunkten, gefiltert nach Rolle."""
+    u = current_user()
+    if not u:
+        return []
+    admin = u["role"] == "admin"
+    ep, args = request.endpoint, request.view_args or {}
+
+    def it(label, endpoint, anchor="", also=(), desc="", **kw):
+        on = not anchor and (ep == endpoint and all(args.get(k) == v for k, v in kw.items()) or ep in also)
+        return {"label": label, "url": url_for(endpoint, **kw) + anchor, "on": on, "desc": desc}
+    groups = [
+        ("Verein", "book", [
+            admin and it("Vereinsdaten & Logo", "club", desc="Name, Adresse, Vereinslogo"),
+            admin and it("E-Mail-Versand", "club", anchor="#email", desc="Absender und Mailserver für Benachrichtigungen"),
+            admin and it("Darstellung", "cfg_page", bereich="darstellung", desc="Standard-Farbe und Hell/Dunkel"),
+        ]),
+        ("Mitglieder", "users", [
+            admin and it("Benutzer", "users", also=("user_edit",), desc="Anlegen, Rollen, Passwörter, sperren"),
+            admin and it("Trainingsgruppen", "groups", desc="z. B. Jugend und Erwachsene"),
+            admin and it("Mitglieder importieren", "csv_import", kind="schuetzen", also=("import_result",),
+                         desc="CSV-Datei aus der Vereinsverwaltung"),
+        ]),
+        ("Sportbetrieb", "target", [
+            can_edit_opponents() and it("Gegner", "opponents", desc="Vereine, Mannschaften und Schützen"),
+            can_manage_training() and it("Trainingszeiten", "training_slots", desc="Feste Zeiten und Sondertrainings"),
+            u["role"] in ("admin", "leader") and it("Saisonauswertung", "season_report", desc="Zum Drucken oder für Excel"),
+            admin and it("Neue Saison", "season_new", desc="Mannschaften in die nächste Saison übernehmen"),
+        ]),
+        ("Schießstand", "download", [
+            admin and it("DISAG-Laptop", "cfg_page", bereich="disag", desc="Startlisten automatisch nach OpticScore"),
+        ]),
+        ("Daten & Protokoll", "shield", [
+            admin and it("Aufbewahrung", "cfg_page", bereich="aufbewahrung", desc="Wie lange Protokolle bleiben"),
+            admin and it("Protokoll", "admin_log", desc="Anmeldungen und Fehler"),
+        ]),
+        ("Server & Wartung", "settings", [
+            admin and it("Wartung & Updates", "admin_maintenance", desc="Updates, Neustart, Zurückrollen"),
+            admin and it("Zeitpläne & Sicherungen", "cfg_page", bereich="server", desc="Wann gesichert und aktualisiert wird"),
+            admin and it("Caddy (Proxy)", "admin_maintenance", anchor="#proxy", desc="Domain und HTTPS"),
+            admin and it("UniFi-Abgleich", "doc_unifi", desc="Netzwerk-Doku aus dem UniFi-Controller"),
+        ]),
+    ]
+    from markupsafe import Markup
+    icon = lambda n: Markup(DOC_ICONS.get(n) or ICONS.get(n, ""))
+    out = [{"title": t, "icon": icon(i), "items": [x for x in items if x]} for t, i, items in groups]
+    return [g for g in out if g["items"]]
+
+
+app.jinja_env.globals["settings_nav"] = settings_nav
 
 
 @app.route("/admin/konfiguration/<bereich>", methods=["GET", "POST"])

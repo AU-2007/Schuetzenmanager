@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "config_layout.html" %}
 {% block title %}Training verwalten{% endblock %}
 {% macro group_pick(sel) %}
   {% if all_groups %}
@@ -11,7 +11,7 @@
   {% elif me.role == 'admin' %}<p class="muted small" style="margin:0">Tipp: Unter <a href="{{ url_for('groups') }}">Gruppen</a> kannst du Trainings auf z. B. Jugend oder Erwachsene beschränken.</p>{% endif %}
 {% endmacro %}
 {% macro group_pills(sid) %}{% for g in all_groups if g.id in sgmap.get(sid, ()) %}<span class="pill grp">{{ g.name }}</span>{% endfor %}{% endmacro %}
-{% block content %}
+{% block cfg %}
 <p><a href="{{ url_for('schedule') }}" class="back">← Termine</a></p>
 <h1>Training verwalten</h1>
 
