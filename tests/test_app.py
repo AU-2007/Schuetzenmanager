@@ -300,7 +300,7 @@ check("keine Kalenderdatei" in r.get_data(as_text=True), "bad file")
 # Link + Ergebnis melden
 post(a2, f"/mannschaft/{tid3}/bearbeiten", {"name": "KK 1 neu", "rwk_url": "www.rwk-onlinemelder.de/online/listen/test", "rwk_name": "SV Musterdorf 1"})
 check(db.execute("select rwk_url from teams where id=?", (tid3,)).fetchone()[0] == "https://www.rwk-onlinemelder.de/online/listen/test", "rwk url normalized")
-check("RWK</span> Tabelle" in s.get(f"/mannschaft/{tid3}").get_data(as_text=True), "rwk link on team")
+check("RWK</span> Onlinemelder" in s.get(f"/mannschaft/{tid3}").get_data(as_text=True), "rwk overview link on team")
 mm = db.execute("select id from matches where ext_uid='rwk-1001@rwk'").fetchone()[0]
 post(a2, f"/wettkampf/{mm}/aufstellung", {"lineup": [users["susi"]], f"rings_{users['susi']}": "390,5", "opponent_score": "380"})
 html = a2.get(f"/wettkampf/{mm}").get_data(as_text=True)
