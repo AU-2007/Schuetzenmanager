@@ -26,6 +26,9 @@
   <fieldset class="editors">
     <legend>RWK-Onlinemelder</legend>
     <label id="rwk">Link zur Klasse (Tabelle, Wettkampfplan)<input name="rwk_url" value="{{ team.rwk_url if team }}" placeholder="https://www.rwk-onlinemelder.de/online/listen/…" inputmode="url"></label>
+    {% if rwk_state in ('old', 'base') %}<p class="flash info" style="margin:0">Der Link zeigt noch nicht auf eure Klasse in der Saison {{ rwk_season_ref }}.
+      Öffne die <a href="{{ rwk_home }}" target="_blank" rel="noopener">Übersicht im RWK-Onlinemelder ↗</a>, wähle eure Klasse und kopiere die Adresse aus der Adresszeile hier hinein.</p>{% endif %}
+    <p class="muted small" style="margin:0">Der Klassen-Link gilt nur für eine Saison. Bei „Neue Saison“ übernimmt die App die Übersicht eures Kreises und erinnert auf der Mannschaftsseite daran, die neue Klasse einzutragen.</p>
     <label>Name der Mannschaft dort<input name="rwk_name" value="{{ team.rwk_name if team }}" placeholder="z. B. SV Musterdorf 1"></label>
   </fieldset>
   {% if is_admin %}

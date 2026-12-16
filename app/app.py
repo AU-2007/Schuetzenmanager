@@ -551,6 +551,7 @@ MIGRATIONS = [
     ("matches", "ext_uid", "TEXT"),                       # UID aus dem RWK-Kalenderimport
     ("teams", "rwk_url", "TEXT NOT NULL DEFAULT ''"),     # Link zur Liga im RWK-Onlinemelder
     ("teams", "rwk_name", "TEXT NOT NULL DEFAULT ''"),    # Name der Mannschaft im RWK-Onlinemelder
+    ("teams", "rwk_season", "TEXT NOT NULL DEFAULT ''"),  # Saison, für die rwk_url eingetragen wurde
     ("teams", "ext_id", "TEXT NOT NULL DEFAULT ''"),      # Mannschafts-ID (Verband/RWK)
     ("training_slots", "once_date", "TEXT"),              # gesetzt = einmaliges Sondertraining
     ("training_slots", "note", "TEXT NOT NULL DEFAULT ''"),
@@ -652,6 +653,8 @@ def init_db():
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         if col not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    # Bestehende RWK-Links gelten für die laufende Saison (einmalig beim Einführen von rwk_season)
+    conn.execute("UPDATE teams SET rwk_season=? WHERE rwk_url<>'' AND rwk_season=''", (season_of(None, date.today().isoformat()),))
     # Neue Benutzer bekommen das in den App-Einstellungen gewählte Standard-Design
     conn.execute("""CREATE TRIGGER IF NOT EXISTS users_default_look AFTER INSERT ON users BEGIN
         UPDATE users SET theme = COALESCE((SELECT value FROM settings WHERE key='default_theme'), theme),
@@ -2014,10 +2017,11 @@ def season_new():
                 continue
             if t["season"] == target:
                 continue
-            new_id = conn.execute("""INSERT INTO teams (name, discipline, league, season, leader_id, rwk_name, ext_id, rank, max_starts)
-                                     VALUES (?,?,?,?,?,?,?,?,?)""",
-                                  (t["name"], t["discipline"], t["league"], target, t["leader_id"], t["rwk_name"], t["ext_id"],
-                                   t["rank"], t["max_starts"])).lastrowid
+            # Der Klassen-Link gilt nur für eine Saison: die Kreis-Übersicht mitnehmen, die zeigt immer die laufende
+            new_id = conn.execute("""INSERT INTO teams (name, discipline, league, season, leader_id, rwk_url, rwk_name, ext_id,
+                                     rank, max_starts) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                                  (t["name"], t["discipline"], t["league"], target, t["leader_id"], rwk_base(t["rwk_url"]),
+                                   t["rwk_name"], t["ext_id"], t["rank"], t["max_starts"])).lastrowid
             conn.execute("INSERT INTO team_members (team_id, user_id, reserve) SELECT ?, user_id, reserve FROM team_members WHERE team_id=?",
                          (new_id, t["id"]))
             conn.execute("INSERT INTO team_editors (team_id, user_id) SELECT ?, user_id FROM team_editors WHERE team_id=?",
@@ -2028,7 +2032,8 @@ def season_new():
         conn.commit()
         flash(f"{n} Mannschaft{'en' if n != 1 else ''} für die Saison {target} angelegt."
               + (" Die alten stehen jetzt im Archiv." if archive and n else "")
-              + " Tipp: Liga und RWK-Link bei jeder Mannschaft prüfen.", "ok")
+              + " Den RWK-Link zur neuen Klasse trägst du bei jeder Mannschaft ein, sobald der Kreis die Saison"
+              + " freigeschaltet hat; die Mannschaftsseite erinnert daran.", "ok")
         return redirect(url_for("teams"))
     return render_template("season_new.html", teams=teams_, cur=cur, target=next_season(cur))
 
@@ -5383,14 +5388,20 @@ def team_edit(tid=None):
         if not f["name"]:
             flash("Name ist Pflicht.", "error")
         else:
+            if f["rwk_url"] != (team["rwk_url"] if team else ""):
+                ref = max(s_ for s_ in (f["season"], season_of(None, date.today().isoformat())) if re.match(r"^\d{4}/\d{2}$", s_))
+                ex("UPDATE teams SET rwk_season=? WHERE id=?", (ref, tid)) if team else None
+            else:
+                ref = None
             if team:
                 ex("""UPDATE teams SET name=?, discipline=?, league=?, season=?, leader_id=?, rwk_url=?, rwk_name=?,
                       ext_id=?, rank=?, max_starts=? WHERE id=?""", (f["name"], f["discipline"], f["league"], f["season"], leader,
                                                f["rwk_url"], f["rwk_name"], f["ext_id"], rank, max_starts, tid))
             else:
-                tid = ex("""INSERT INTO teams (name, discipline, league, season, leader_id, rwk_url, rwk_name, ext_id, rank, max_starts)
-                            VALUES (?,?,?,?,?,?,?,?,?,?)""", (f["name"], f["discipline"], f["league"], f["season"],
-                                                          leader, f["rwk_url"], f["rwk_name"], f["ext_id"], rank, max_starts))
+                tid = ex("""INSERT INTO teams (name, discipline, league, season, leader_id, rwk_url, rwk_name, ext_id, rank, max_starts,
+                            rwk_season) VALUES (?,?,?,?,?,?,?,?,?,?,?)""", (f["name"], f["discipline"], f["league"], f["season"],
+                                                          leader, f["rwk_url"], f["rwk_name"], f["ext_id"], rank, max_starts,
+                                                          ref or ""))
             if is_admin and team and "archived_present" in request.form:
                 ex("UPDATE teams SET archived=? WHERE id=?", (1 if request.form.get("archived") else 0, tid))
             if is_admin:
@@ -5403,7 +5414,9 @@ def team_edit(tid=None):
             return redirect(url_for("team", tid=tid))
         team = dict(team or {}, **f, leader_id=leader, rank=rank, max_starts=max_starts)
     return render_template("team_edit.html", team=team, leaders=leaders, all_users=all_users,
-                           editors=editors, is_admin=is_admin, disciplines=DISCIPLINES)
+                           editors=editors, is_admin=is_admin, disciplines=DISCIPLINES,
+                           rwk_state=rwk_link_state(team) if team else "none", rwk_home=rwk_base(team["rwk_url"]) if team else "",
+                           rwk_season_ref=rwk_ref_season(team) if team else "")
 
 
 @app.route("/mannschaft/<int:tid>/loeschen", methods=["POST"])
@@ -5440,6 +5453,7 @@ def team(tid):
     same_disc = q("SELECT id, name, rank FROM teams WHERE discipline=? AND archived=0 ORDER BY name", (t["discipline"],)) if can_manage(t) else []
     return render_template("team.html", t=t, members=members, matches=matches, record=record, rwk=rwk,
                            same_disc=same_disc, season_now=season_of(t, date.today().isoformat()),
+                           rwk_state=rwk_link_state(t), rwk_home=rwk_base(t["rwk_url"]), rwk_season_ref=rwk_ref_season(t),
                            candidates=candidates, manage=can_manage(t), editors=editors)
 
 
@@ -5829,6 +5843,38 @@ def team_rank(t):
         return t["rank"]
     m = re.search(r"(\d+)(?!.*\d)", t["name"] or "")
     return int(m.group(1)) if m and int(m.group(1)) < 50 else 99
+
+
+RWK_LIST_RE = re.compile(r"^/online/listen/([\w-]+)/?$")
+
+
+def rwk_base(url):
+    """Übersicht des Kreises/Gaus im RWK-Onlinemelder (zeigt immer die laufende Saison), sonst ''."""
+    try:
+        u = urlsplit(url or "")
+    except ValueError:
+        return ""
+    m = RWK_LIST_RE.match(u.path)
+    if u.hostname in ("www.rwk-onlinemelder.de", "rwk-onlinemelder.de") and m:
+        return f"https://www.rwk-onlinemelder.de/online/listen/{m.group(1)}"
+    return ""
+
+
+def rwk_link_state(t):
+    """'ok' (Link zur Klasse dieser Saison), 'old' (Klasse aus einer früheren Saison), 'base' (nur Kreis-Übersicht),
+    'other' (fremder Link) oder 'none'. Die Nummern im Klassen-Link gelten nur für eine Saison."""
+    url = t["rwk_url"] or ""
+    if not url:
+        return "none"
+    if not rwk_base(url):
+        return "other"
+    if "sel_class_id=" not in (urlsplit(url).query or ""):
+        return "base"
+    return "ok" if (t["rwk_season"] or "") >= rwk_ref_season(t) else "old"
+
+
+def rwk_ref_season(t):
+    return max(s_ for s_ in (t["season"] or "", season_of(None, date.today().isoformat())) if re.match(r"^\d{4}/\d{2}$", s_))
 
 
 def season_of(t, d):

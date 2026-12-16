@@ -14,6 +14,14 @@
 Mannschaft öffnen, im Abschnitt *Schützen* die Person wählen, **Stamm** oder **Ersatz** und *Hinzufügen*. Ein Tipp auf
 „Stamm“ oder „Ersatz“ schaltet um, das ✕ entfernt.
 
+## RWK-Link pro Saison
+
+Unter *Mannschaft → Bearbeiten → RWK-Onlinemelder* steht der Link zur Tabelle eurer Klasse. Er gilt nur für eine Saison,
+weil der Onlinemelder jedes Jahr neue Klassen anlegt. Bei *Neue Saison* übernimmt die App deshalb die Übersicht eures
+Bezirks (z. B. `https://www.rwk-onlinemelder.de/online/listen/hsvsb22`), die immer die laufende Saison zeigt. Auf der
+Mannschaftsseite steht dann *RWK-Tabelle 2027/28 verlinken*: Übersicht öffnen, Klasse wählen, Adresse aus der
+Adresszeile kopieren und einfügen.
+
 ## Wettkampfplan aus dem RWK-Onlinemelder
 
 Der RWK-Onlinemelder hat keine Schnittstelle, deshalb geht es über die Kalenderdatei:

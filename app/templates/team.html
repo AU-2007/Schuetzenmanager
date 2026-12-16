@@ -8,12 +8,14 @@
 <div class="muted">{{ t.discipline or '–' }}{% if t.league %} · {{ t.league }}{% endif %} · Saison {{ season_now }}</div>
 <div class="small">Mannschaftsführer: <b>{{ t.leader_name or '–' }}</b>{% if t.ext_id %} · Mannschafts-ID {{ t.ext_id }}{% endif %}{% if editors %} · Bearbeiter: {{ editors|map(attribute='name')|join(', ') }}{% endif %}</div>
 <div class="inline wrap team-tools">
-  {% if t.rwk_url %}<a class="btn small-btn" href="{{ t.rwk_url }}" target="_blank" rel="noopener"><span class="rwk-logo" aria-hidden="true">RWK</span> Tabelle ↗</a>{% endif %}
+  {% if rwk_state in ('ok', 'other') %}<a class="btn small-btn" href="{{ t.rwk_url }}" target="_blank" rel="noopener"><span class="rwk-logo" aria-hidden="true">RWK</span> Tabelle ↗</a>
+  {% elif rwk_state in ('old', 'base') %}<a class="btn small-btn" href="{{ rwk_home }}" target="_blank" rel="noopener" title="Übersicht des Kreises, zeigt immer die laufende Saison"><span class="rwk-logo" aria-hidden="true">RWK</span> Onlinemelder ↗</a>{% endif %}
   {% if manage %}
   <a class="btn small-btn" href="{{ url_for('team_edit', tid=t.id) }}">Bearbeiten</a>
   <a class="btn small-btn" href="{{ url_for('rwk_import', tid=t.id) }}">Plan importieren</a>
   <a class="btn small-btn" href="{{ url_for('team_flex_export', tid=t.id) }}" title="Alle Schützen der Mannschaft als DISAG-FLEX-Datei">DISAG-Datei</a>
-  {% if not t.rwk_url %}<a class="btn small-btn" href="{{ url_for('team_edit', tid=t.id) }}#rwk" title="Link zum RWK-Onlinemelder hinterlegen">RWK-Link fehlt</a>{% endif %}
+  {% if not t.rwk_url %}<a class="btn small-btn" href="{{ url_for('team_edit', tid=t.id) }}#rwk" title="Link zum RWK-Onlinemelder hinterlegen">RWK-Link fehlt</a>
+  {% elif rwk_state in ('old', 'base') %}<a class="btn small-btn rwk-due" href="{{ url_for('team_edit', tid=t.id) }}#rwk">RWK-Tabelle {{ rwk_season_ref }} verlinken</a>{% endif %}
   {% endif %}
 </div>
 
