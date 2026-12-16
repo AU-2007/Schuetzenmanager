@@ -28,6 +28,7 @@ Sie kostet nichts, und die Daten bleiben bei euch.
 - Rückmeldungen: Zusage, Vielleicht oder Absage. Wer im Urlaub ist, trägt das einmal ein und ist für den Zeitraum abgemeldet
 - Aufstellung und Ergebnisse: Stamm- und Ersatzschützen, Ringe, Gegnerschützen, Standplan, Dateien für DISAG
 - RWK-Ordnung: Die App zählt die Einsätze und warnt, wenn jemand an eine höhere Mannschaft gebunden ist
+- Events: Weihnachtsfeier, Trainingslager, Ausflüge mit Zusagen, Gästen, Anmeldeschluss oder Terminabstimmung
 - Statistik: Schnitt, Bestwert und Verlauf je Schütze, dazu eine Saisonauswertung zum Drucken oder für Excel
 - Benachrichtigungen: Jeder wählt selbst Push aufs Handy oder E-Mail. Dazu ein Kalender-Abo für Google, Samsung, Apple und Outlook
 - Sicherheit: Rollen, Passkeys oder Authenticator-App, Schutz gegen die üblichen Angriffe
@@ -296,6 +297,9 @@ Ein Mannschaftsführer kann auch selbst als Schütze in einer Mannschaft stehen.
   KK gleichzeitig, bekommt das Training einen zweiten Bereich; Schützen wählen LG, KK oder egal.
 - **Trainingsgruppen** (Admin): z. B. Jugend und Erwachsene. Mitglieder sehen nur ihre Trainings.
 - **Abwesenheit** (Profil): Zeitraum eintragen. Alle Wettkämpfe darin werden abgesagt, auch die, die erst später dazukommen.
+- **Events:** Eigener Reiter für alles außer Wettkampf und Training. Admins, Mannschaftsführer und Trainer legen sie an,
+  mit festem Termin oder Terminabstimmung (Kann / Vielleicht / Kann nicht je Vorschlag). Zielgruppe ganzer Verein, Mannschaft
+  oder Trainingsgruppe; optional Kosten, Anmeldeschluss, Höchstzahl und Gäste. Beim Festlegen werden die Stimmen zur Antwort.
 - **Vergangene Wettkämpfe:** Änderungen nur nach Rückfrage, danach mit Hinweis „Nachträglich bearbeitet“.
 
 </details>

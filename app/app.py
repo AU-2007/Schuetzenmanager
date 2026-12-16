@@ -49,6 +49,7 @@ ICONS = {
     "users": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.4 3.5 5.5"/>',
     "groups": '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
     "home": '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    "star": '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     "tool": '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3 18l3 3 6.2-6.2a4 4 0 0 0 5.3-5.3l-2.5 2.5-2.5-.5-.5-2.5z"/>',
     "network": '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/>',
     "shield": '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/>',
@@ -494,6 +495,41 @@ CREATE TABLE IF NOT EXISTS doc_access (         -- Freigaben einzelner Personen 
 CREATE INDEX IF NOT EXISTS doc_pages_book ON doc_pages(book_id, chapter_id, sort);
 CREATE INDEX IF NOT EXISTS doc_rev_page ON doc_revisions(page_id, id);
 CREATE INDEX IF NOT EXISTS doc_files_page ON doc_files(page_id);
+CREATE TABLE IF NOT EXISTS events (            -- Veranstaltungen: Trainingslager, Feiern, Ausflüge …
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'sonstiges',
+  description TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  date TEXT, time TEXT NOT NULL DEFAULT '',     -- NULL solange abgestimmt wird
+  end_date TEXT, end_time TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'fest',          -- abstimmung | fest | abgesagt
+  team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,     -- Zielgruppe; beide leer = alle
+  group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+  deadline TEXT, cost TEXT NOT NULL DEFAULT '', max_people INTEGER, allow_guests INTEGER NOT NULL DEFAULT 1,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL, updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS event_options (     -- Terminvorschläge einer Abstimmung
+  id INTEGER PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, time TEXT NOT NULL DEFAULT '', end_date TEXT, end_time TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS event_votes (
+  option_id INTEGER NOT NULL REFERENCES event_options(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  answer TEXT NOT NULL,                          -- ja | vielleicht | nein
+  PRIMARY KEY (option_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS event_rsvp (
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,                          -- ja | vielleicht | nein
+  guests INTEGER NOT NULL DEFAULT 0,
+  comment TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (event_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS absences (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -564,6 +600,7 @@ MIGRATIONS = [
     ("users", "notify_remind", "TEXT"),                      # push | email | beides | aus (NULL = alter Push-Schalter)
     ("users", "notify_lineup", "TEXT"),
     ("users", "notify_absage", "TEXT"),
+    ("users", "notify_event", "TEXT"),
     ("availability", "auto", "INTEGER NOT NULL DEFAULT 0"),  # 1 = durch Abwesenheit gesetzt
     ("teams", "archived", "INTEGER NOT NULL DEFAULT 0"),     # 1 = frühere Saison (Archiv)
     ("doc_pages", "rev", "INTEGER NOT NULL DEFAULT 1"),      # Handbuch: zählt jedes Speichern
@@ -1467,6 +1504,7 @@ NOTIFY_KINDS = {
     "remind": ("Erinnerung, wenn ich bei einem Wettkampf noch nicht geantwortet habe", "push_remind"),
     "lineup": ("Wenn ich aufgestellt werde", "push_lineup"),
     "absage": ("Wenn ein aufgestellter Schütze absagt (für Mannschaftsführer)", None),
+    "event": ("Neue Veranstaltungen, Terminabstimmungen und Änderungen daran", None),
 }
 NOTIFY_CHANNELS = {"push": "Push aufs Handy", "email": "E-Mail", "beides": "Push und E-Mail", "aus": "Aus"}
 
@@ -2257,19 +2295,24 @@ def ics_time(d_iso, hhmm):
     return d_iso.replace("-", "") + "T" + hhmm.replace(":", "")[:4] + "00"
 
 
-def ics_event(uid, d_iso, start, end, minutes, summary, location="", desc="", url="", tentative=False, stamp=""):
+def ics_event(uid, d_iso, start, end, minutes, summary, location="", desc="", url="", tentative=False, stamp="",
+              end_date=None):
     lines = ["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}"]
     t = re.match(r"^(\d{1,2}):(\d{2})", start or "")
+    e_iso = end_date or d_iso                     # mehrtägig (Trainingslager): Ende an einem anderen Tag
     if t:
         begin = datetime.strptime(f"{d_iso} {int(t.group(1)):02d}:{t.group(2)}", "%Y-%m-%d %H:%M")
         e = re.match(r"^(\d{1,2}):(\d{2})", end or "")
-        fin = datetime.strptime(f"{d_iso} {int(e.group(1)):02d}:{e.group(2)}", "%Y-%m-%d %H:%M") if e else None
+        fin = datetime.strptime(f"{e_iso} {int(e.group(1)):02d}:{e.group(2)}", "%Y-%m-%d %H:%M") if e else None
+        if not fin and end_date:
+            fin = datetime.strptime(f"{e_iso} 23:59", "%Y-%m-%d %H:%M")
         if not fin or fin <= begin:
             fin = begin + timedelta(minutes=minutes)
         lines += [f"DTSTART;TZID=Europe/Berlin:{begin:%Y%m%dT%H%M%S}", f"DTEND;TZID=Europe/Berlin:{fin:%Y%m%dT%H%M%S}"]
-    else:   # ohne Uhrzeit: ganztägig
+    else:   # ohne Uhrzeit: ganztägig (bis einschließlich Enddatum)
         d = date.fromisoformat(d_iso)
-        lines += [f"DTSTART;VALUE=DATE:{d:%Y%m%d}", f"DTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}"]
+        last = date.fromisoformat(e_iso)
+        lines += [f"DTSTART;VALUE=DATE:{d:%Y%m%d}", f"DTEND;VALUE=DATE:{last + timedelta(days=1):%Y%m%d}"]
     lines.append("SUMMARY:" + ics_text(summary))
     if location:
         lines.append("LOCATION:" + ics_text(location))
@@ -2330,6 +2373,17 @@ def calendar_events(u, scope):
                              title, t["location"] or ("Schützenhaus " + club), "\n".join(info),
                              url_for("training_detail", slot_id=t["slot_id"], iso=t["date"], _external=True),
                              tentative, stamp))
+    for e in events_for(u, include_past=True):
+        if e["status"] != "fest" or not e["date"] or e["my_status"] == "nein":
+            continue
+        if (e["end_date"] or e["date"]) < (today - timedelta(days=60)).isoformat():
+            continue
+        st = e["my_status"]
+        if scope == "zusage" and st != "ja":
+            continue
+        if not st and e["past"]:
+            continue
+        out.append(event_ics_lines(e, stamp, tentative=st != "ja"))
     return out
 
 
@@ -3847,7 +3901,11 @@ def index():
             t["next"]["stand"] = {k: r[k] or 0 for k in ("n", "ja", "vl", "nein", "lined")}
             t["next"]["stand"]["offen"] = t["next"]["stand"]["n"] - t["next"]["stand"]["ja"] - t["next"]["stand"]["vl"] - t["next"]["stand"]["nein"]
     later = matches_for(u["id"], date_from=(week_end + timedelta(days=1)).isoformat())
+    horizon = (today + timedelta(days=90)).isoformat()
+    evs = [e for e in events_for(u) if e["status"] == "abstimmung" or (e["date"] and e["date"] <= horizon)][:5]
+    ev_open = sum(1 for e in evs if e.get("need_vote") or e.get("open_rsvp"))
     return render_template("index.html", my_teams=my_teams, days=days, to_answer=to_answer, later_open=later_open, nxt=nxt,
+                           evs=evs, ev_open=ev_open,
                            n_matches=sum(1 for it in week if it["kind"] == "match"),
                            n_trainings=sum(1 for it in week if it["kind"] == "training" and not it["cancelled"]),
                            next_later=later[0] if later else None, my_results=my_results)
@@ -7060,6 +7118,448 @@ def server_error(e):
         pass
     app.logger.exception("Serverfehler")
     return render_template("error.html", code=500, msg="Da ist etwas schiefgelaufen. Der Fehler wurde für den Admin protokolliert."), 500
+
+
+# ---------------------------------------------------------------- Veranstaltungen (Trainingslager, Feiern, Ausflüge …)
+# Mit festem Termin oder mit Terminabstimmung (mehrere Vorschläge, jeder stimmt ja/vielleicht/nein). Danach Zu-/Absage
+# mit Gästen und Kommentar. Zielgruppe: alle, eine Mannschaft oder eine Trainingsgruppe.
+EVENT_KINDS = {"trainingslager": "Trainingslager", "feier": "Feier", "ausflug": "Ausflug",
+               "versammlung": "Versammlung", "sonstiges": "Sonstiges"}
+EVENT_ANSWERS = {"ja": "Zusage", "vielleicht": "Vielleicht", "nein": "Absage"}
+TIME_RE = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+
+
+def can_organize():
+    """Veranstaltungen anlegen: Admin, Mannschaftsführer, Trainer."""
+    u = current_user()
+    return bool(u and u["role"] in ("admin", "leader", "trainer"))
+
+
+def can_edit_event(ev):
+    u = current_user()
+    return bool(u and (u["role"] == "admin" or ev["created_by"] == u["id"]))
+
+
+def event_audience(ev, conn=None):
+    """Benutzer-IDs der Zielgruppe (nur aktive)."""
+    run = (conn.execute if conn is not None else db().execute)
+    if ev["team_id"]:
+        rows = run("""SELECT user_id FROM team_members WHERE team_id=?
+                      UNION SELECT leader_id FROM teams WHERE id=? AND leader_id IS NOT NULL""",
+                   (ev["team_id"], ev["team_id"])).fetchall()
+    elif ev["group_id"]:
+        rows = run("SELECT user_id FROM user_groups WHERE group_id=?", (ev["group_id"],)).fetchall()
+    else:
+        rows = run("SELECT id FROM users WHERE active=1").fetchall()
+    ids = {r[0] for r in rows}
+    active = {r[0] for r in run("SELECT id FROM users WHERE active=1").fetchall()}
+    return ids & active
+
+
+def event_visible(ev, u):
+    return u["role"] == "admin" or ev["created_by"] == u["id"] or u["id"] in event_audience(ev)
+
+
+def events_for(u, include_past=False):
+    """Veranstaltungen, die der Benutzer sehen darf, mit eigener Antwort/Abstimmung."""
+    today = date.today().isoformat()
+    out = []
+    for ev in q("""SELECT e.*, t.name team_name, g.name group_name, c.name creator_name
+                   FROM events e LEFT JOIN teams t ON t.id=e.team_id LEFT JOIN groups g ON g.id=e.group_id
+                   LEFT JOIN users c ON c.id=e.created_by ORDER BY COALESCE(e.date, '9999'), e.time, e.id"""):
+        if not event_visible(ev, u):
+            continue
+        e = dict(ev)
+        last = e["end_date"] or e["date"]
+        e["past"] = bool(last and last < today)
+        if e["status"] == "abstimmung":
+            opts = q("SELECT id, date FROM event_options WHERE event_id=?", (e["id"],))
+            e["past"] = False                     # eine laufende Abstimmung ist nie „vorbei“
+            voted = q("""SELECT COUNT(*) n FROM event_votes WHERE user_id=? AND option_id IN
+                          (SELECT id FROM event_options WHERE event_id=?)""", (u["id"], e["id"]), one=True)["n"]
+            e["need_vote"] = u["id"] in event_audience(ev) and voted < len(opts)
+            e["n_options"] = len(opts)
+        r = q("SELECT * FROM event_rsvp WHERE event_id=? AND user_id=?", (e["id"], u["id"]), one=True)
+        e["my_status"] = r["status"] if r else None
+        e["open_rsvp"] = (e["status"] == "fest" and not e["past"] and not e["my_status"]
+                          and u["id"] in event_audience(ev) and not event_closed(e))
+        if e["past"] and not include_past:
+            continue
+        out.append(e)
+    return out
+
+
+def event_closed(ev):
+    """Anmeldeschluss vorbei?"""
+    return bool(ev["deadline"] and ev["deadline"] < date.today().isoformat())
+
+
+def event_counts(eid):
+    r = q("""SELECT SUM(status='ja') ja, SUM(status='vielleicht') vl, SUM(status='nein') nein,
+             SUM(CASE WHEN status='ja' THEN guests ELSE 0 END) gaeste FROM event_rsvp WHERE event_id=?""", (eid,), one=True)
+    c = {k: r[k] or 0 for k in ("ja", "vl", "nein", "gaeste")}
+    c["personen"] = c["ja"] + c["gaeste"]
+    return c
+
+
+def parse_event_form(f):
+    """Gemeinsame Felder von Anlegen und Bearbeiten prüfen. -> (Werte, Fehler)"""
+    err = []
+    v = {"title": f.get("title", "").strip()[:120], "kind": f.get("kind", "sonstiges"),
+         "description": f.get("description", "").strip()[:4000], "location": f.get("location", "").strip()[:200],
+         "cost": f.get("cost", "").strip()[:120], "deadline": f.get("deadline", "").strip() or None,
+         "allow_guests": 1 if f.get("allow_guests") else 0, "team_id": None, "group_id": None, "max_people": None}
+    if not v["title"]:
+        err.append("Bitte einen Namen eingeben.")
+    if v["kind"] not in EVENT_KINDS:
+        v["kind"] = "sonstiges"
+    if v["deadline"] and not valid_date(v["deadline"]):
+        err.append("Anmeldeschluss ist kein gültiges Datum.")
+    aud = f.get("audience", "alle")
+    if aud.startswith("t") and aud[1:].isdigit() and get_team(int(aud[1:])):
+        v["team_id"] = int(aud[1:])
+    elif aud.startswith("g") and aud[1:].isdigit() and q("SELECT 1 FROM groups WHERE id=?", (int(aud[1:]),), one=True):
+        v["group_id"] = int(aud[1:])
+    mp = f.get("max_people", "").strip()
+    if mp:
+        if not mp.isdigit() or not 1 <= int(mp) <= 10000:
+            err.append("Höchstzahl bitte als Zahl zwischen 1 und 10000.")
+        else:
+            v["max_people"] = int(mp)
+    return v, err
+
+
+def parse_slot(d, t, d2, t2):
+    """Ein Termin (Beginn, optional Ende). -> (date, time, end_date, end_time) oder None/Fehlertext."""
+    d, t, d2, t2 = (x.strip() for x in (d or "", t or "", d2 or "", t2 or ""))
+    if not d:
+        return None
+    if not valid_date(d) or (d2 and not valid_date(d2)):
+        return "Datum ungültig."
+    if (t and not TIME_RE.match(t)) or (t2 and not TIME_RE.match(t2)):
+        return "Uhrzeit bitte als HH:MM."
+    if d2 and d2 < d:
+        return "Das Ende liegt vor dem Beginn."
+    if d2 == d:
+        d2 = ""
+    return (d, t, d2 or None, t2)
+
+
+def valid_date(s):
+    try:
+        datetime.strptime(s, "%Y-%m-%d")
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
+@app.template_filter("zeitraum")
+def fmt_span(ev):
+    """'Sa, 10.01.2027 · 10:00' oder 'Fr, 03.07. – So, 05.07.2027' für mehrtägige."""
+    if not ev["date"]:
+        return "Termin wird abgestimmt"
+    s = fmt_date(ev["date"])
+    if ev["end_date"]:
+        a = date.fromisoformat(ev["date"]); b = date.fromisoformat(ev["end_date"])
+        wd = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+        s = f"{wd[a.weekday()]}, {a:%d.%m.} – {wd[b.weekday()]}, {b:%d.%m.%Y}"
+        if ev["time"]:
+            s += f" · ab {ev['time']} Uhr"
+        return s
+    if ev["time"]:
+        s += f" · {ev['time']}" + (f"–{ev['end_time']}" if ev["end_time"] else "") + " Uhr"
+    return s
+
+
+def event_url(eid):
+    return url_for("event_detail", eid=eid)
+
+
+@app.route("/veranstaltungen")
+@login_required
+def events():
+    u = current_user()
+    allev = events_for(u, include_past=True)
+    upcoming = [e for e in allev if not e["past"]]
+    past = [e for e in allev if e["past"]][-20:][::-1]
+    return render_template("events.html", upcoming=upcoming, past=past, can_create=can_organize(), KINDS=EVENT_KINDS)
+
+
+@app.route("/veranstaltungen/neu", methods=["GET", "POST"])
+@login_required
+def event_new():
+    if not can_organize():
+        abort(403)
+    u = current_user()
+    if request.method == "POST":
+        v, err = parse_event_form(request.form)
+        mode = request.form.get("mode", "fest")
+        slots = []
+        if mode == "abstimmung":
+            for i in range(12):
+                s_ = parse_slot(request.form.get(f"o{i}_date"), request.form.get(f"o{i}_time"),
+                                request.form.get(f"o{i}_end_date"), request.form.get(f"o{i}_end_time"))
+                if isinstance(s_, str):
+                    err.append(f"Vorschlag {i + 1}: {s_}")
+                elif s_:
+                    slots.append(s_)
+            if len(slots) < 2:
+                err.append("Für eine Abstimmung bitte mindestens zwei Terminvorschläge eintragen.")
+        else:
+            s_ = parse_slot(request.form.get("date"), request.form.get("time"),
+                            request.form.get("end_date"), request.form.get("end_time"))
+            if not s_ or isinstance(s_, str):
+                err.append(s_ if isinstance(s_, str) else "Bitte ein Datum eintragen.")
+            else:
+                slots = [s_]
+        if err:
+            for e_ in err:
+                flash(e_, "error")
+            return render_template("event_edit.html", ev=None, form=request.form, KINDS=EVENT_KINDS, **event_form_ctx())
+        now = datetime.now().isoformat(timespec="seconds")
+        fixed = slots[0] if mode != "abstimmung" else (None, "", None, "")
+        eid = ex("""INSERT INTO events(title, kind, description, location, date, time, end_date, end_time, status,
+                    team_id, group_id, deadline, cost, max_people, allow_guests, created_by, created_at, updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                 (v["title"], v["kind"], v["description"], v["location"], fixed[0], fixed[1], fixed[2], fixed[3],
+                  "abstimmung" if mode == "abstimmung" else "fest", v["team_id"], v["group_id"], v["deadline"],
+                  v["cost"], v["max_people"], v["allow_guests"], u["id"], now, now))
+        if mode == "abstimmung":
+            for s_ in slots:
+                ex("INSERT INTO event_options(event_id, date, time, end_date, end_time) VALUES(?,?,?,?,?)", (eid, *s_))
+        ev = q("SELECT * FROM events WHERE id=?", (eid,), one=True)
+        others = [x for x in event_audience(ev) if x != u["id"]]
+        if mode == "abstimmung":
+            notify(others, "event", f"Terminabstimmung: {v['title']}", "Wann passt es dir? Stimm in der App ab.",
+                   event_url(eid), tag=f"event-{eid}")
+        else:
+            notify(others, "event", f"Neu: {v['title']}", f"{fmt_span(ev)}. Bitte zu- oder absagen.", event_url(eid),
+                   tag=f"event-{eid}")
+        flash("Veranstaltung angelegt.", "success")
+        return redirect(event_url(eid))
+    return render_template("event_edit.html", ev=None, form={}, KINDS=EVENT_KINDS, **event_form_ctx())
+
+
+def event_form_ctx():
+    return {"teams_": q("SELECT id, name FROM teams ORDER BY name"), "groups_": q("SELECT id, name FROM groups ORDER BY name")}
+
+
+def get_event(eid):
+    ev = q("""SELECT e.*, t.name team_name, g.name group_name, c.name creator_name FROM events e
+              LEFT JOIN teams t ON t.id=e.team_id LEFT JOIN groups g ON g.id=e.group_id
+              LEFT JOIN users c ON c.id=e.created_by WHERE e.id=?""", (eid,), one=True)
+    if not ev or not event_visible(ev, current_user()):
+        abort(404)
+    return ev
+
+
+@app.route("/veranstaltung/<int:eid>")
+@login_required
+def event_detail(eid):
+    u = current_user()
+    ev = get_event(eid)
+    audience = event_audience(ev)
+    people = {r["id"]: r for r in q(f"SELECT id, name, first_name FROM users WHERE id IN ({','.join('?' * len(audience))})",
+                                     tuple(audience))} if audience else {}
+    opts, grid, mine_votes = [], {}, {}
+    if ev["status"] == "abstimmung":
+        opts = [dict(o) for o in q("SELECT * FROM event_options WHERE event_id=? ORDER BY date, time", (eid,))]
+        for o in opts:
+            vs = q("SELECT user_id, answer FROM event_votes WHERE option_id=?", (o["id"],))
+            o["ja"] = sum(1 for x in vs if x["answer"] == "ja")
+            o["vl"] = sum(1 for x in vs if x["answer"] == "vielleicht")
+            o["nein"] = sum(1 for x in vs if x["answer"] == "nein")
+            o["score"] = o["ja"] * 2 + o["vl"]
+            for x in vs:
+                grid.setdefault(x["user_id"], {})[o["id"]] = x["answer"]
+        best = max((o["score"] for o in opts), default=0)
+        for o in opts:
+            o["best"] = best > 0 and o["score"] == best
+        mine_votes = grid.get(u["id"], {})
+    rsvps = {r["user_id"]: r for r in q("SELECT * FROM event_rsvp WHERE event_id=?", (eid,))}
+    voters = sorted(set(grid) | ({u["id"]} if u["id"] in audience else set()),
+                    key=lambda x: (people.get(x, {"name": "~"})["name"] if x in people else "~"))
+    rows = [{"user": people[x], "votes": grid.get(x, {})} for x in voters if x in people]
+    groups_ = {k: [] for k in EVENT_ANSWERS}
+    for x, r in rsvps.items():
+        if x in people:
+            groups_[r["status"]].append({"user": people[x], "guests": r["guests"], "comment": r["comment"]})
+    no_answer = [people[x] for x in sorted(audience, key=lambda x: people[x]["name"])
+                 if x not in rsvps] if ev["status"] == "fest" else []
+    counts = event_counts(eid)
+    full = bool(ev["max_people"] and counts["personen"] >= ev["max_people"])
+    mine = rsvps.get(u["id"])
+    return render_template("event_detail.html", ev=ev, KINDS=EVENT_KINDS, opts=opts, rows=rows, mine_votes=mine_votes,
+                           groups_=groups_, no_answer=no_answer, counts=counts, full=full, mine=mine,
+                           in_audience=u["id"] in audience, can_edit=can_edit_event(ev), closed=event_closed(ev),
+                           n_audience=len(audience), n_voted=len(grid),
+                           best_id=next((o["id"] for o in opts if o["best"]), None))
+
+
+@app.route("/veranstaltung/<int:eid>/abstimmen", methods=["POST"])
+@login_required
+def event_vote(eid):
+    u = current_user()
+    ev = get_event(eid)
+    if ev["status"] != "abstimmung" or u["id"] not in event_audience(ev):
+        abort(403)
+    n = 0
+    for o in q("SELECT id FROM event_options WHERE event_id=?", (eid,)):
+        a = request.form.get(f"v{o['id']}")
+        if a in EVENT_ANSWERS:
+            db().execute("INSERT OR REPLACE INTO event_votes(option_id, user_id, answer) VALUES(?,?,?)", (o["id"], u["id"], a))
+            n += 1
+    db().commit()
+    flash("Danke, deine Abstimmung ist gespeichert." if n else "Bitte bei mindestens einem Termin etwas auswählen.",
+          "success" if n else "error")
+    return redirect(event_url(eid))
+
+
+@app.route("/veranstaltung/<int:eid>/festlegen", methods=["POST"])
+@login_required
+def event_fix(eid):
+    ev = get_event(eid)
+    if not can_edit_event(ev) or ev["status"] != "abstimmung":
+        abort(403)
+    o = q("SELECT * FROM event_options WHERE id=? AND event_id=?", (request.form.get("option", type=int), eid), one=True)
+    if not o:
+        abort(400)
+    ex("UPDATE events SET date=?, time=?, end_date=?, end_time=?, status='fest', updated_at=? WHERE id=?",
+       (o["date"], o["time"], o["end_date"], o["end_time"], datetime.now().isoformat(timespec="seconds"), eid))
+    # Wer beim festgelegten Termin „ja“ gestimmt hat, ist schon als Zusage eingetragen (kann es ändern)
+    now = datetime.now().isoformat(timespec="seconds")
+    for v in q("SELECT user_id, answer FROM event_votes WHERE option_id=?", (o["id"],)):
+        if v["answer"] in ("ja", "vielleicht"):
+            db().execute("INSERT OR IGNORE INTO event_rsvp(event_id, user_id, status, updated_at) VALUES(?,?,?,?)",
+                         (eid, v["user_id"], v["answer"], now))
+    db().commit()
+    ev = q("SELECT * FROM events WHERE id=?", (eid,), one=True)
+    notify([x for x in event_audience(ev) if x != current_user()["id"]], "event", f"Termin steht: {ev['title']}",
+           f"{fmt_span(ev)}. Wer dafür gestimmt hat, ist schon zugesagt; bitte prüfen.", event_url(eid), tag=f"event-{eid}")
+    flash("Termin festgelegt. Alle wurden benachrichtigt.", "success")
+    return redirect(event_url(eid))
+
+
+@app.route("/veranstaltung/<int:eid>/antwort", methods=["POST"])
+@login_required
+def event_answer(eid):
+    u = current_user()
+    ev = get_event(eid)
+    st = request.form.get("status")
+    if ev["status"] != "fest" or st not in EVENT_ANSWERS or u["id"] not in event_audience(ev):
+        abort(403)
+    if event_closed(ev) and not can_edit_event(ev):
+        flash("Der Anmeldeschluss ist vorbei. Bitte beim Organisator melden.", "error")
+        return redirect(event_url(eid))
+    guests = request.form.get("guests", "0").strip()
+    guests = int(guests) if guests.isdigit() and ev["allow_guests"] else 0
+    guests = min(guests, 20) if st == "ja" else 0
+    comment = request.form.get("comment", "").strip()[:300]
+    old = q("SELECT * FROM event_rsvp WHERE event_id=? AND user_id=?", (eid, u["id"]), one=True)
+    if st == "ja" and ev["max_people"]:
+        c = event_counts(eid)
+        mine_before = (1 + old["guests"]) if old and old["status"] == "ja" else 0
+        if c["personen"] - mine_before + 1 + guests > ev["max_people"]:
+            flash(f"Leider voll: höchstens {ev['max_people']} Personen.", "error")
+            return redirect(event_url(eid))
+    ex("""INSERT INTO event_rsvp(event_id, user_id, status, guests, comment, updated_at) VALUES(?,?,?,?,?,?)
+          ON CONFLICT(event_id, user_id) DO UPDATE SET status=excluded.status, guests=excluded.guests,
+          comment=excluded.comment, updated_at=excluded.updated_at""",
+       (eid, u["id"], st, guests, comment, datetime.now().isoformat(timespec="seconds")))
+    flash({"ja": "Zugesagt.", "vielleicht": "Als „vielleicht“ eingetragen.", "nein": "Abgesagt."}[st], "success")
+    return redirect(event_url(eid))
+
+
+@app.route("/veranstaltung/<int:eid>/bearbeiten", methods=["GET", "POST"])
+@login_required
+def event_edit(eid):
+    ev = get_event(eid)
+    if not can_edit_event(ev):
+        abort(403)
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        now = datetime.now().isoformat(timespec="seconds")
+        if action == "delete":
+            ex("DELETE FROM events WHERE id=?", (eid,))
+            flash("Veranstaltung gelöscht.", "success")
+            return redirect(url_for("events"))
+        if action in ("cancel", "uncancel"):
+            new = "abgesagt" if action == "cancel" else ("fest" if ev["date"] else "abstimmung")
+            ex("UPDATE events SET status=?, updated_at=? WHERE id=?", (new, now, eid))
+            if action == "cancel":
+                notify([x for x in event_audience(ev) if x != current_user()["id"]], "event", f"Abgesagt: {ev['title']}",
+                       "Die Veranstaltung findet nicht statt.", event_url(eid), tag=f"event-{eid}")
+            flash("Veranstaltung abgesagt. Alle wurden benachrichtigt." if action == "cancel" else "Absage zurückgenommen.",
+                  "success")
+            return redirect(event_url(eid))
+        v, err = parse_event_form(request.form)
+        slot = None
+        if ev["status"] != "abstimmung":
+            slot = parse_slot(request.form.get("date"), request.form.get("time"),
+                              request.form.get("end_date"), request.form.get("end_time"))
+            if not slot or isinstance(slot, str):
+                err.append(slot if isinstance(slot, str) else "Bitte ein Datum eintragen.")
+        new_opts = []
+        if ev["status"] == "abstimmung":
+            for i in range(6):
+                s_ = parse_slot(request.form.get(f"n{i}_date"), request.form.get(f"n{i}_time"),
+                                request.form.get(f"n{i}_end_date"), request.form.get(f"n{i}_end_time"))
+                if isinstance(s_, str):
+                    err.append(f"Neuer Vorschlag {i + 1}: {s_}")
+                elif s_:
+                    new_opts.append(s_)
+        if err:
+            for e_ in err:
+                flash(e_, "error")
+            return redirect(url_for("event_edit", eid=eid))
+        moved = slot and (slot[0], slot[1], slot[2], slot[3]) != (ev["date"], ev["time"], ev["end_date"], ev["end_time"] or "")
+        ex("""UPDATE events SET title=?, kind=?, description=?, location=?, team_id=?, group_id=?, deadline=?, cost=?,
+              max_people=?, allow_guests=?, updated_at=? WHERE id=?""",
+           (v["title"], v["kind"], v["description"], v["location"], v["team_id"], v["group_id"], v["deadline"],
+            v["cost"], v["max_people"], v["allow_guests"], now, eid))
+        if slot:
+            ex("UPDATE events SET date=?, time=?, end_date=?, end_time=? WHERE id=?", (*slot, eid))
+        drop = [int(x) for x in request.form.getlist("drop_option") if x.isdigit()]
+        for oid in drop:
+            ex("DELETE FROM event_options WHERE id=? AND event_id=?", (oid, eid))
+        for s_ in new_opts:
+            ex("INSERT INTO event_options(event_id, date, time, end_date, end_time) VALUES(?,?,?,?,?)", (eid, *s_))
+        if moved and ev["status"] == "fest":
+            ev2 = q("SELECT * FROM events WHERE id=?", (eid,), one=True)
+            notify([x for x in event_audience(ev2) if x != current_user()["id"]], "event", f"Neuer Termin: {ev2['title']}",
+                   f"Jetzt {fmt_span(ev2)}.", event_url(eid), tag=f"event-{eid}")
+        flash("Gespeichert.", "success")
+        return redirect(event_url(eid))
+    opts = q("SELECT * FROM event_options WHERE event_id=? ORDER BY date, time", (eid,))
+    form = dict(ev)
+    form["audience"] = f"t{ev['team_id']}" if ev["team_id"] else (f"g{ev['group_id']}" if ev["group_id"] else "alle")
+    return render_template("event_edit.html", ev=ev, form=form, opts=opts, KINDS=EVENT_KINDS, **event_form_ctx())
+
+
+@app.route("/veranstaltung/<int:eid>.ics")
+@login_required
+def event_ics(eid):
+    ev = get_event(eid)
+    if not ev["date"]:
+        abort(404)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Schuetzenverein//Mannschaften//DE", "METHOD:PUBLISH"]
+    lines += ICS_TZ.splitlines() + event_ics_lines(ev, stamp)
+    lines.append("END:VCALENDAR")
+    return app.response_class("\r\n".join(ics_fold(l) for l in lines) + "\r\n", mimetype="text/calendar",
+                              headers={"Content-Disposition": f'attachment; filename="veranstaltung-{eid}.ics"'})
+
+
+def event_ics_lines(ev, stamp, tentative=False):
+    host = request.host.split(":")[0]
+    desc = [EVENT_KINDS.get(ev["kind"], "Veranstaltung")]
+    if ev["cost"]:
+        desc.append(f"Kosten: {ev['cost']}")
+    if ev["description"]:
+        desc.append(ev["description"])
+    return ics_event(f"veranstaltung-{ev['id']}@{host}", ev["date"], ev["time"], ev["end_time"], 180,
+                     ("Vielleicht: " if tentative else "") + ev["title"], ev["location"], "\n".join(desc),
+                     url_for("event_detail", eid=ev["id"], _external=True), tentative, stamp, end_date=ev["end_date"])
 
 
 @app.errorhandler(403)

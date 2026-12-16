@@ -5,8 +5,9 @@
 {% block content %}
 <div class="home-head">
   <h1>Hallo, {{ me|vorname }}</h1>
-  {% if to_answer %}
-  <a class="home-status open" href="#agenda"><b>{{ to_answer|length }}</b> {{ 'Termin wartet' if to_answer|length == 1 else 'Termine warten' }} auf deine Antwort</a>
+  {% set n_open = to_answer|length + ev_open %}
+  {% if n_open %}
+  <a class="home-status open" href="{{ '#agenda' if to_answer else '#events' }}"><b>{{ n_open }}</b> {{ 'Termin wartet' if n_open == 1 else 'Termine warten' }} auf deine Antwort</a>
   {% else %}
   <span class="home-status done">✓ Alles beantwortet</span>
   {% endif %}
@@ -68,6 +69,30 @@
   </div>
 
   <div class="area-side">
+    {# ---------- Events ---------- #}
+    {% if evs %}
+    <section id="events">
+      <h2>Events</h2>
+      <div class="card flush team-list">
+        {% for e in evs %}
+        <a class="team-row" href="{{ url_for('event_detail', eid=e.id) }}">
+          <span class="cat-badge" aria-hidden="true">★</span>
+          <span class="team-row-body">
+            <span class="team-row-head"><b>{{ e.title }}</b>
+              {% if e.status == 'abgesagt' %}<span class="pill cancel">abgesagt</span>
+              {% elif e.need_vote %}<span class="pill open-badge">abstimmen</span>
+              {% elif e.open_rsvp %}<span class="pill open-badge">Antwort fehlt</span>
+              {% elif e.my_status == 'ja' %}<span class="pill av-ja">zugesagt</span>{% endif %}</span>
+            <span class="muted small">{{ e|zeitraum }}</span>
+          </span>
+          <span class="chev" aria-hidden="true">›</span>
+        </a>
+        {% endfor %}
+      </div>
+      <p class="small"><a href="{{ url_for('events') }}">Alle Events →</a></p>
+    </section>
+    {% endif %}
+
     {# ---------- Mannschaften ---------- #}
     <section id="meine-mannschaften">
       <h2>Meine Mannschaften</h2>

@@ -77,6 +77,17 @@
         <li>Löschst du die Abwesenheit, sind diese Termine wieder offen.</li>
       </ol>
     </details>
+    <details class="card help" id="hilfe-events">
+      <summary>Events: Weihnachtsfeier, Trainingslager, Ausflug</summary>
+      <p>Unter <a href="{{ url_for('events') }}">Events</a> stehen alle Veranstaltungen außer Wettkampf und Training.</p>
+      <ol>
+        <li><b>Terminabstimmung:</b> Steht noch kein Datum fest, gibt es mehrere Vorschläge. Wähle bei jedem <b>Kann</b>, <b>Vielleicht</b> oder <b>Kann nicht</b> und speichere. In der Tabelle siehst du, wer wann kann.</li>
+        <li><b>Fester Termin:</b> Antworte mit <b>Zusage</b>, <b>Vielleicht</b> oder <b>Absage</b>. Bei Zusage kannst du Gäste (z. B. Partner) und einen Kommentar angeben.</li>
+        <li>Ist der Termin festgelegt, wird deine Abstimmung automatisch als Antwort übernommen. Du kannst sie bis zum Anmeldeschluss ändern.</li>
+        <li>Zugesagte Events landen in deinem <a href="{{ url_for('profile') }}#kalender">Handy-Kalender</a>. Ob du bei neuen Events eine Nachricht bekommst, stellst du unter Benachrichtigungen ein.</li>
+      </ol>
+      {% if can_cancel %}<p class="tip">Anlegen dürfen Admins, Mannschaftsführer und Trainer: <b>+ Neues Event</b> → festen Termin oder Terminabstimmung wählen, Zielgruppe (ganzer Verein, eine Mannschaft oder Trainingsgruppe), optional Kosten, Anmeldeschluss und Höchstzahl. Bei der Abstimmung legst du am Ende mit <b>Diesen Termin festlegen</b> das Datum fest. Ändern, absagen oder löschen darf nur, wer das Event angelegt hat, und der Admin.</p>{% endif %}
+    </details>
     <details class="card help">
       <summary>Meine Statistik</summary>
       <p>Oben rechts auf deinen Namen → <a href="{{ url_for('stats') }}">Meine Statistik</a>: Schnitt, Bestwert und Verlauf je Disziplin und Saison.</p>

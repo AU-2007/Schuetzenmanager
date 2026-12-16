@@ -53,6 +53,17 @@ will: Nach jeder Zusage erscheint der Knopf *In meinen Kalender eintragen* für 
 die erst später angelegt werden. Der Mannschaftsführer sieht „Abwesend“. Löschst du die Abwesenheit, sind die Termine
 wieder offen.
 
+## Events: Weihnachtsfeier, Trainingslager, Ausflug
+
+Alles außer Wettkampf und Training steht im Reiter *Events* (auf dem Handy im Menü oben rechts ☰).
+
+- **Terminabstimmung:** Es gibt mehrere Vorschläge. Wähle bei jedem *Kann*, *Vielleicht* oder *Kann nicht* und tippe auf
+  *Abstimmung speichern*. Die Tabelle *Wer kann wann?* zeigt, wer wann kann.
+- **Fester Termin:** *Zusage*, *Vielleicht* oder *Absage*. Bei Zusage kannst du Gäste und einen Kommentar angeben
+  („bringe Salat mit“). Nach dem Anmeldeschluss oder wenn alle Plätze belegt sind, geht keine Zusage mehr.
+- Legt der Organisator den Termin fest, wird deine Stimme automatisch zur Antwort.
+- Zugesagte Events stehen in deinem Handy-Kalender. Die Nachricht bei neuen Events stellst du unter *Benachrichtigungen* ein.
+
 ## Fahrgemeinschaft
 
 Bei Auswärtswettkämpfen gibt es den Abschnitt *Fahrgemeinschaft*: *Ich fahre* (mit freien Plätzen), *Brauche Mitfahrt*

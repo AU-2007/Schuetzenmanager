@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% macro ev_card(e) %}
+<a class="card ev-card {{ 'cancelled' if e.status == 'abgesagt' }}" href="{{ url_for('event_detail', eid=e.id) }}">
+  <span class="ev-kind k-{{ e.kind }}">{{ KINDS.get(e.kind, 'Event') }}</span>
+  <b class="ev-title">{{ e.title }}</b>
+  <span class="muted small">{{ e|zeitraum }}{% if e.location %} · {{ e.location }}{% endif %}</span>
+  <span class="ev-pills">
+    {% if e.status == 'abgesagt' %}<span class="pill cancel">Abgesagt</span>
+    {% elif e.status == 'abstimmung' %}{% if e.need_vote %}<span class="pill open-badge">Bitte abstimmen</span>{% else %}<span class="pill">{{ e.n_options }} Terminvorschläge</span>{% endif %}
+    {% elif e.my_status == 'ja' %}<span class="pill av-ja">Zugesagt</span>
+    {% elif e.my_status == 'vielleicht' %}<span class="pill av-vielleicht">Vielleicht</span>
+    {% elif e.my_status == 'nein' %}<span class="pill av-nein">Abgesagt</span>
+    {% elif e.open_rsvp %}<span class="pill open-badge">Antwort fehlt</span>{% endif %}
+    <span class="pill grp">{{ e.team_name or e.group_name or 'Ganzer Verein' }}</span>
+  </span>
+</a>
+{% endmacro %}
+{% block content %}
+<div class="head-row">
+  <h1>Events</h1>
+  {% if can_create %}<a class="btn primary" href="{{ url_for('event_new') }}">+ Neues Event</a>{% endif %}
+</div>
+<p class="muted">Trainingslager, Weihnachtsfeier, Ausflüge und alles andere außer Wettkampf und Training.{% if can_create %} Mit festem Termin oder mit Terminabstimmung.{% endif %}</p>
+
+{% set polls = upcoming|selectattr('status', 'equalto', 'abstimmung')|list %}
+{% set fixed = upcoming|rejectattr('status', 'equalto', 'abstimmung')|list %}
+{% if polls %}
+<h2>Terminabstimmungen</h2>
+<div class="ev-list">{% for e in polls %}{{ ev_card(e) }}{% endfor %}</div>
+{% endif %}
+
+<h2>Kommende Events</h2>
+{% if fixed %}
+<div class="ev-list">{% for e in fixed %}{{ ev_card(e) }}{% endfor %}</div>
+{% else %}
+<div class="card"><p class="muted" style="margin:0">Gerade ist nichts geplant.{% if can_create %} Leg oben das erste Event an.{% endif %}</p></div>
+{% endif %}
+
+{% if past %}
+<details class="card past-events">
+  <summary>Vergangene Events ({{ past|length }})</summary>
+  <div class="ev-list" style="margin-top:10px">{% for e in past %}{{ ev_card(e) }}{% endfor %}</div>
+</details>
+{% endif %}
+{% endblock %}

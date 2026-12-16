@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Event bearbeiten' if ev else 'Neues Event' }}{% endblock %}
+{% macro slot_fields(prefix, d='', t='', d2='', t2='', required=False) %}
+<div class="slot-grid ev-slot">
+  <label>{{ 'Datum' if not prefix else 'Datum' }}<input type="date" name="{{ prefix }}date" value="{{ d or '' }}" {{ 'required' if required }}></label>
+  <label>Uhrzeit <span class="muted small">(optional)</span><input type="time" name="{{ prefix }}time" value="{{ t or '' }}"></label>
+  <label>Bis Datum <span class="muted small">(mehrtägig)</span><input type="date" name="{{ prefix }}end_date" value="{{ d2 or '' }}"></label>
+  <label>Bis Uhrzeit<input type="time" name="{{ prefix }}end_time" value="{{ t2 or '' }}"></label>
+</div>
+{% endmacro %}
+{% block content %}
+<p><a href="{{ url_for('event_detail', eid=ev.id) if ev else url_for('events') }}" class="back">← {{ 'Zurück' if ev else 'Events' }}</a></p>
+<h1>{{ 'Event bearbeiten' if ev else 'Neues Event' }}</h1>
+<form method="post" class="card stack ev-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="row2">
+    <label>Name<input name="title" maxlength="120" required value="{{ form.title or '' }}" placeholder="z. B. Weihnachtsfeier 2026"></label>
+    <label>Art<select name="kind">{% for k, l in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if form.kind == k }}>{{ l }}</option>{% endfor %}</select></label>
+  </div>
+
+  {% if not ev %}
+  <div>
+    <div class="field-label">Termin</div>
+    <div class="choice-row">
+      <label class="choice"><input type="radio" name="mode" value="fest" {{ 'checked' if form.mode != 'abstimmung' }}><span>Steht schon fest</span></label>
+      <label class="choice"><input type="radio" name="mode" value="abstimmung" {{ 'checked' if form.mode == 'abstimmung' }}><span>Termin abstimmen (mehrere Vorschläge)</span></label>
+    </div>
+  </div>
+  <div class="mode-fest">{{ slot_fields('', form.date, form.time, form.end_date, form.end_time) }}</div>
+  <div class="mode-abst stack">
+    <p class="muted small" style="margin:0">Mindestens zwei Vorschläge. Jeder in der Zielgruppe kann dann „kann / vielleicht / kann nicht“ wählen, danach legst du den Termin fest.</p>
+    {% for i in range(6) %}
+    <fieldset class="ev-optrow"><legend class="small muted">Vorschlag {{ i + 1 }}</legend>
+      {{ slot_fields('o%d_' % i, form['o%d_date' % i], form['o%d_time' % i], form['o%d_end_date' % i], form['o%d_end_time' % i]) }}</fieldset>
+    {% endfor %}
+  </div>
+  {% elif ev.status == 'abstimmung' %}
+  <div class="stack">
+    <div class="field-label">Terminvorschläge</div>
+    {% for o in opts %}
+    <label class="check"><input type="checkbox" name="drop_option" value="{{ o.id }}"> {{ o|zeitraum }} <span class="muted small">entfernen (Stimmen dazu gehen verloren)</span></label>
+    {% endfor %}
+    {% for i in range(3) %}
+    <fieldset class="ev-optrow"><legend class="small muted">Weiterer Vorschlag {{ i + 1 }}</legend>{{ slot_fields('n%d_' % i) }}</fieldset>
+    {% endfor %}
+  </div>
+  {% else %}
+  {{ slot_fields('', form.date, form.time, form.end_date, form.end_time, True) }}
+  {% if ev.status == 'fest' %}<p class="muted small" style="margin:-6px 0 0">Wird der Termin geändert, bekommen alle eine Nachricht.</p>{% endif %}
+  {% endif %}
+
+  <div class="row2">
+    <label>Ort<input name="location" maxlength="200" value="{{ form.location or '' }}" placeholder="z. B. Schützenhaus"></label>
+    <label>Für wen?<select name="audience">
+      <option value="alle">Ganzer Verein</option>
+      {% if teams_ %}<optgroup label="Mannschaft">{% for t in teams_ %}<option value="t{{ t.id }}" {{ 'selected' if form.audience == 't%d' % t.id }}>{{ t.name }}</option>{% endfor %}</optgroup>{% endif %}
+      {% if groups_ %}<optgroup label="Trainingsgruppe">{% for g in groups_ %}<option value="g{{ g.id }}" {{ 'selected' if form.audience == 'g%d' % g.id }}>{{ g.name }}</option>{% endfor %}</optgroup>{% endif %}
+    </select></label>
+  </div>
+  <label>Beschreibung <span class="muted small">(Ablauf, was mitbringen, Treffpunkt …)</span><textarea name="description" rows="5" maxlength="4000">{{ form.description or '' }}</textarea></label>
+  <div class="row2 ev-extra">
+    <label>Anmeldeschluss <span class="muted small">(optional)</span><input type="date" name="deadline" value="{{ form.deadline or '' }}"></label>
+    <label>Kosten <span class="muted small">(optional)</span><input name="cost" maxlength="120" value="{{ form.cost or '' }}" placeholder="z. B. 25 € pro Person"></label>
+    <label>Höchstzahl Personen <span class="muted small">(optional)</span><input type="number" name="max_people" min="1" max="10000" value="{{ form.max_people or '' }}"></label>
+    <label class="check" style="align-self:end"><input type="checkbox" name="allow_guests" value="1" {{ 'checked' if form.get('allow_guests', 1) not in (0, '0', None) }}> Gäste dürfen mitgebracht werden</label>
+  </div>
+  <button class="btn primary">{{ 'Speichern' if ev else 'Event anlegen' }}</button>
+</form>
+
+{% if ev %}
+<section class="card stack" style="margin-top:18px">
+  <h2 style="margin:0">Absagen oder löschen</h2>
+  <form method="post" class="row-actions" style="margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if ev.status == 'abgesagt' %}
+    <button class="btn" name="action" value="uncancel">Absage zurücknehmen</button>
+    {% else %}
+    <button class="btn" name="action" value="cancel" onclick="return confirm('Event absagen? Alle bekommen eine Nachricht.')">Event absagen</button>
+    {% endif %}
+    <button class="btn danger" name="action" value="delete" onclick="return confirm('Event mit allen Antworten endgültig löschen?')">Löschen</button>
+  </form>
+  <p class="muted small" style="margin:0">Absagen: bleibt sichtbar als „abgesagt“ und alle werden informiert. Löschen: ist weg, ohne Nachricht.</p>
+</section>
+{% endif %}
+{% endblock %}

@@ -28,11 +28,13 @@
     <nav class="nav">
       <a href="{{ url_for('index') }}" class="{{ 'on' if ep=='index' }}">Übersicht</a>
       <a href="{{ url_for('schedule') }}" class="{{ 'on' if ep in ('schedule','training','training_detail','training_slots') }}">Termine</a>
+      <a href="{{ url_for('events') }}" class="{{ 'on' if (ep or '').startswith('event') }}">Events</a>
       <a href="{{ url_for('teams') }}" class="{{ 'on' if ep in ('teams','team','match','match_edit','team_edit','rwk_import') }}">Mannschaften</a>
       {% if me.role == 'admin' %}<a href="{{ url_for('admin_maintenance') }}" class="{{ 'on' if ep == 'admin_maintenance' }}">Wartung</a>{% endif %}
     </nav>
     <details class="usermenu">
-      <summary>
+      <summary aria-label="Menü">
+        <svg class="burger" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         {% if me.avatar %}<img class="avatar sm" src="{{ url_for('avatar', uid=me.id, v=me.avatar) }}" alt="">{% else %}<span class="avatar sm initials">{{ me.name[:1] }}</span>{% endif %}
         <span class="hide-sm">{{ me|vorname }}</span>
       </summary>
@@ -41,6 +43,14 @@
         <div class="menu-head">
           {% if me.avatar %}<img class="avatar" src="{{ url_for('avatar', uid=me.id, v=me.avatar) }}" alt="">{% else %}<span class="avatar initials">{{ me.name[:1] }}</span>{% endif %}
           <div><b>{{ me.name }}</b><span class="muted small">{{ ROLES[me.role] }}</span></div>
+        </div>
+        {# Auf dem Handy steht hier die Hauptnavigation (die Leiste oben ist dann ausgeblendet) #}
+        <div class="menu-group menu-nav">
+          {{ mi(url_for('index'), 'home', 'Übersicht', ep == 'index') }}
+          {{ mi(url_for('schedule'), 'calendar', 'Termine', ep in ('schedule','training','training_detail','training_slots')) }}
+          {{ mi(url_for('events'), 'star', 'Events', (ep or '').startswith('event')) }}
+          {{ mi(url_for('teams'), 'users', 'Mannschaften', ep in ('teams','team','match','match_edit','team_edit','rwk_import')) }}
+          {% if me.role == 'admin' %}{{ mi(url_for('admin_maintenance'), 'tool', 'Wartung', ep == 'admin_maintenance') }}{% endif %}
         </div>
         <div class="menu-group">
           {{ mi(url_for('profile'), 'user', 'Profil & Einstellungen', ep == 'profile') }}

@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('events') }}" class="back">← Events</a></p>
+<div class="ev-head">
+  <span class="ev-kind k-{{ ev.kind }}">{{ KINDS.get(ev.kind, 'Event') }}</span>
+  <h1>{{ ev.title }}</h1>
+  <div class="muted">{{ ev|zeitraum }}{% if ev.location %} · {{ ev.location }}{% endif %}</div>
+  <div class="ev-pills">
+    <span class="pill grp">{{ ev.team_name or ev.group_name or 'Ganzer Verein' }}</span>
+    {% if ev.cost %}<span class="pill">Kosten: {{ ev.cost }}</span>{% endif %}
+    {% if ev.deadline %}<span class="pill {{ 'cancel' if closed else 'open' }}">Anmeldung bis {{ ev.deadline|datum }}</span>{% endif %}
+    {% if ev.max_people %}<span class="pill">höchstens {{ ev.max_people }} Personen</span>{% endif %}
+  </div>
+  {% if ev.description %}<p class="ev-desc">{{ ev.description }}</p>{% endif %}
+  <p class="muted small ev-meta" style="margin:6px 0 0">Organisiert von {{ ev.creator_name or 'unbekannt' }}{% if can_edit %} · <a href="{{ url_for('event_edit', eid=ev.id) }}">Bearbeiten</a>{% endif %}
+    {% if ev.date and ev.status == 'fest' %} · <a href="{{ url_for('event_ics', eid=ev.id) }}">📅 In meinen Kalender</a>{% endif %}</p>
+</div>
+
+{% if ev.status == 'abgesagt' %}
+<div class="flash error">Dieses Event wurde abgesagt.</div>
+
+{% elif ev.status == 'abstimmung' %}
+{# ---------------- Terminabstimmung ---------------- #}
+<section>
+  <h2>Wann passt es dir?</h2>
+  <p class="muted small">{{ n_voted }} von {{ n_audience }} haben abgestimmt. Wähle bei jedem Vorschlag, ob du kannst.</p>
+  {% if in_audience %}
+  <form method="post" action="{{ url_for('event_vote', eid=ev.id) }}" class="stack" data-keep>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for o in opts %}
+    <fieldset class="card vote-opt {{ 'best' if o.best }}">
+      <legend class="vote-when"><b>{{ o|zeitraum }}</b>{% if o.best %} <span class="pill av-ja">passt am besten</span>{% endif %}</legend>
+      <div class="vote-count small"><span class="ok-text">{{ o.ja }} ja</span> · {{ o.vl }} vielleicht · <span class="bad-text">{{ o.nein }} nein</span></div>
+      <div class="avail vote-seg" role="radiogroup" aria-label="Antwort für {{ o|zeitraum }}">
+        {% for key, label in (('ja', 'Kann'), ('vielleicht', 'Vielleicht'), ('nein', 'Kann nicht')) %}
+        <label class="seg {{ key }} {{ 'on' if mine_votes.get(o.id) == key }}"><input type="radio" name="v{{ o.id }}" value="{{ key }}" {{ 'checked' if mine_votes.get(o.id) == key }}>{{ label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <button class="btn primary">Abstimmung speichern</button>
+  </form>
+  {% else %}
+  <div class="card">{% for o in opts %}<div>{{ o|zeitraum }} – {{ o.ja }} ja, {{ o.vl }} vielleicht</div>{% endfor %}</div>
+  {% endif %}
+</section>
+
+{% if rows %}
+<section>
+  <h2>Wer kann wann?</h2>
+  <div class="card flush table-scroll">
+    <table class="vote-table">
+      <thead><tr><th scope="col">Name</th>{% for o in opts %}<th scope="col" class="num">{{ o.date[8:10] }}.{{ o.date[5:7] }}.{% if o.time %}<br><span class="muted small">{{ o.time }}</span>{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr><td>{{ r.user.name }}</td>
+          {% for o in opts %}{% set a = r.votes.get(o.id) %}<td class="num vote-{{ a or 'none' }}">{{ {'ja': '✓', 'vielleicht': '?', 'nein': '✗'}.get(a, '–') }}<span class="sr-only">{{ {'ja': 'kann', 'vielleicht': 'vielleicht', 'nein': 'kann nicht'}.get(a, 'keine Antwort') }}</span></td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><th scope="row">Ja</th>{% for o in opts %}<td class="num strong">{{ o.ja }}</td>{% endfor %}</tr></tfoot>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if can_edit %}
+<section>
+  <h2>Termin festlegen</h2>
+  <p class="muted small">Wer beim gewählten Termin „Kann“ oder „Vielleicht“ gestimmt hat, wird automatisch so eingetragen. Alle bekommen eine Nachricht.</p>
+  <form method="post" action="{{ url_for('event_fix', eid=ev.id) }}" class="card stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for o in opts %}
+    <label class="radio"><input type="radio" name="option" value="{{ o.id }}" {{ 'checked' if o.id == best_id }} required> {{ o|zeitraum }} <span class="muted small">({{ o.ja }} ja, {{ o.vl }} vielleicht)</span></label>
+    {% endfor %}
+    <button class="btn primary">Diesen Termin festlegen</button>
+  </form>
+</section>
+{% endif %}
+
+{% else %}
+{# ---------------- Zu- und Absage ---------------- #}
+<section>
+  <h2>Kommst du?</h2>
+  <div class="ev-counts">
+    <div class="card"><b class="ok-text">{{ counts.ja }}</b><span>Zusagen{% if counts.gaeste %} + {{ counts.gaeste }} Gäste{% endif %}</span></div>
+    <div class="card"><b>{{ counts.vl }}</b><span>Vielleicht</span></div>
+    <div class="card"><b class="bad-text">{{ counts.nein }}</b><span>Absagen</span></div>
+    <div class="card"><b>{{ no_answer|length }}</b><span>ohne Antwort</span></div>
+  </div>
+  {% if ev.max_people %}<p class="small {{ 'bad-text' if full else 'muted' }}">{{ counts.personen }} von {{ ev.max_people }} Plätzen belegt{{ ' – ausgebucht' if full }}.</p>{% endif %}
+  {% if in_audience %}
+    {% if closed and not can_edit %}
+    <p class="muted">Der Anmeldeschluss ist vorbei.{% if mine %} Deine Antwort: <b>{{ {'ja':'Zusage','vielleicht':'Vielleicht','nein':'Absage'}[mine.status] }}</b>.{% endif %}</p>
+    {% else %}
+    <form method="post" action="{{ url_for('event_answer', eid=ev.id) }}" class="card stack" data-keep>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="row2">
+        {% if ev.allow_guests %}<label>Gäste, die du mitbringst <span class="muted small">(nur bei Zusage)</span><input type="number" name="guests" min="0" max="20" value="{{ mine.guests if mine else 0 }}"></label>{% endif %}
+        <label>Kommentar <span class="muted small">(optional, z. B. „bringe Salat mit“)</span><input name="comment" maxlength="300" value="{{ mine.comment if mine else '' }}"></label>
+      </div>
+      <div class="avail big">
+        <button name="status" value="ja" class="seg ja {{ 'on' if mine and mine.status == 'ja' }}" {{ 'disabled' if full and not (mine and mine.status == 'ja') }}>Zusage</button>
+        <button name="status" value="vielleicht" class="seg vielleicht {{ 'on' if mine and mine.status == 'vielleicht' }}">Vielleicht</button>
+        <button name="status" value="nein" class="seg nein {{ 'on' if mine and mine.status == 'nein' }}">Absage</button>
+      </div>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>
+
+<section>
+  <h2>Wer kommt?</h2>
+  <div class="card flush ev-people">
+    {% for key, label in (('ja', 'Zusagen'), ('vielleicht', 'Vielleicht'), ('nein', 'Absagen')) if groups_[key] %}
+    <div class="ev-group"><div class="ev-group-head">{{ label }} ({{ groups_[key]|length }})</div>
+      {% for p in groups_[key]|sort(attribute='user.name') %}
+      <div class="ev-person"><span>{{ p.user.name }}{% if p.guests %} <span class="pill">+{{ p.guests }}</span>{% endif %}</span>{% if p.comment %}<span class="muted small">„{{ p.comment }}“</span>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted" style="margin:12px">Noch keine Antworten.</p>
+    {% endfor %}
+    {% if no_answer and can_edit %}
+    <details class="ev-group"><summary class="ev-group-head">Noch ohne Antwort ({{ no_answer|length }})</summary>
+      <div class="ev-person muted">{{ no_answer|map(attribute='name')|join(', ') }}</div></details>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

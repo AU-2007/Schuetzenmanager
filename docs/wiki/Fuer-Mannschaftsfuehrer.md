@@ -86,3 +86,19 @@ Im Menü oben rechts unter *Saisonauswertung*. Pro Saison siehst du jede Mannsch
 Niederlagen, Schnitt und bestem Ergebnis, darunter alle Schützen je Disziplin, sortiert nach Schnitt. *Drucken oder als
 PDF speichern* ergibt eine saubere Seite für den Aushang oder die Jahreshauptversammlung. *Als CSV* öffnet sich direkt in
 Excel.
+
+## Events planen
+
+Mannschaftsführer, Trainer und Admins legen im Reiter *Events* mit *+ Neues Event* Veranstaltungen an:
+
+1. Titel und Art (Trainingslager, Feier, Ausflug, Versammlung, Sonstiges).
+2. *Fester Termin* mit Datum und Uhrzeit (auch mehrtägig) oder *Terminabstimmung* mit bis zu sechs Vorschlägen.
+3. Zielgruppe: ganzer Verein, eine Mannschaft oder eine Trainingsgruppe. Nur diese Leute sehen das Event und bekommen
+   eine Nachricht.
+4. Optional: Ort, Beschreibung, Kosten, Anmeldeschluss, Höchstzahl der Personen, Gäste erlaubt.
+
+Bei einer Abstimmung ist der beste Vorschlag markiert. Mit *Diesen Termin festlegen* steht das Datum, alle bekommen
+Bescheid, und wer *Kann* oder *Vielleicht* gestimmt hat, ist so eingetragen. Unter *Bearbeiten* lässt sich das Event
+ändern, absagen oder löschen (nur von dem, der es angelegt hat, und vom Admin). Verschiebt sich das Datum, kommt eine
+Nachricht an alle.
+
