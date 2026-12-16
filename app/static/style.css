@@ -1502,3 +1502,79 @@ a.menu-head.on { background: var(--ok-soft); }
 /* Caddy-Seite */
 .proxy-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 14px; }
 .proxy-status a { margin-left: auto; }
+
+/* ================================================================== Dunkelmodus, überarbeitet
+   Drei Ebenen: tiefer Grund, Karten eine Stufe heller, Menüs/Leisten noch eine Stufe. Kopfzeile in Tannengrün,
+   ruhigere Akzente, dunkle Eingabefelder. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c110e; --card: #151d18; --card-2: #1c2620; --field-bg: #101612; --ink: #e8eee9; --muted: #a3afa6;
+    --line: #28342c; --line-2: #3a4a3f; --field: #6b7f72;
+    --green: #2a6c42; --green-2: #7fbf97; --gold: #d9ae4e; --gold-soft: #2a2416; --gold-ink: #e2b85c;
+    --ok-soft: #183323; --warn-soft: #2a2416; --red: #f08a7e; --red-soft: #35201e; --blue: #82b4e6; --blue-soft: #172636;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, .025); --lift: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px #2c3a31;
+    color-scheme: dark;
+  }
+  :root:not([data-theme="light"]) .top { background: #163020; box-shadow: inset 0 -1px 0 #24432f; }
+  :root:not([data-theme="light"]) .usermenu summary { background: rgba(255, 255, 255, .08); }
+  :root:not([data-theme="light"]) .usermenu .menu, :root:not([data-theme="light"]) .tabbar { background: var(--card-2); border-color: var(--line-2); }
+  :root:not([data-theme="light"]) .tabbar { box-shadow: 0 -8px 24px rgba(0, 0, 0, .45); }
+  :root:not([data-theme="light"]) input, :root:not([data-theme="light"]) select, :root:not([data-theme="light"]) textarea { background: var(--field-bg); }
+  :root:not([data-theme="light"]) input::placeholder, :root:not([data-theme="light"]) textarea::placeholder { color: #7d8a81; }
+  :root:not([data-theme="light"]) .card .card, :root:not([data-theme="light"]) .doc-side .set-item.on, :root:not([data-theme="light"]) .set-side nav a.set-home.on { background: var(--card-2); }
+  :root:not([data-theme="light"]) tr.lined td { background: rgba(217, 174, 78, .08); }
+  :root:not([data-theme="light"]) tbody tr:hover td { background: rgba(127, 191, 151, .06); }
+  :root:not([data-theme="light"]) .cal-day.has { background: #1b3325; }
+  :root:not([data-theme="light"]) .cal-day.has-tr:not(.has) { background: var(--blue-soft); }
+  :root:not([data-theme="light"]) .chip-f.on span { background: rgba(0, 0, 0, .28); color: #fff; }
+  :root:not([data-theme="light"]) .btn { background: var(--card-2); }
+  :root:not([data-theme="light"]) .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  :root:not([data-theme="light"]) .btn.primary:hover { background: #318150; border-color: #318150; color: #fff; }
+  :root:not([data-theme="light"]) .btn.danger { background: transparent; }
+  :root:not([data-theme="light"]) .seg { background: var(--card-2); }
+  :root:not([data-theme="light"]) .pill.open-badge, :root:not([data-theme="light"]) .chip-f.offen.on, :root:not([data-theme="light"]) .chip-f.offen.on span { color: #1a1508; }
+  :root:not([data-theme="light"]) .stat, :root:not([data-theme="light"]) .kpi { background: var(--card); }
+  :root:not([data-theme="light"]) .bar { background: #4f9c6d; }
+  :root:not([data-theme="light"]) .flash { background: var(--ok-soft); color: var(--ink); }
+  :root:not([data-theme="light"]) .flash.error { background: var(--red-soft); color: #ffd9d4; }
+  :root:not([data-theme="light"]) .flash.info { background: var(--warn-soft); color: var(--ink); }
+  :root:not([data-theme="light"]) a.tab.on { background: var(--ok-soft); }
+  :root:not([data-theme="light"]) .menu-head .avatar, :root:not([data-theme="light"]) .avatar { background: #24603a; }
+  :root:not([data-theme="light"]) code { background: var(--field-bg); }
+  :root:not([data-theme="light"]) .report { background: var(--field-bg); }
+}
+:root[data-theme="dark"] {
+    --bg: #0c110e; --card: #151d18; --card-2: #1c2620; --field-bg: #101612; --ink: #e8eee9; --muted: #a3afa6;
+    --line: #28342c; --line-2: #3a4a3f; --field: #6b7f72;
+    --green: #2a6c42; --green-2: #7fbf97; --gold: #d9ae4e; --gold-soft: #2a2416; --gold-ink: #e2b85c;
+    --ok-soft: #183323; --warn-soft: #2a2416; --red: #f08a7e; --red-soft: #35201e; --blue: #82b4e6; --blue-soft: #172636;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, .025); --lift: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px #2c3a31;
+    color-scheme: dark;
+}
+:root[data-theme="dark"] .top { background: #163020; box-shadow: inset 0 -1px 0 #24432f; }
+:root[data-theme="dark"] .usermenu summary { background: rgba(255, 255, 255, .08); }
+:root[data-theme="dark"] .usermenu .menu, :root[data-theme="dark"] .tabbar { background: var(--card-2); border-color: var(--line-2); }
+:root[data-theme="dark"] .tabbar { box-shadow: 0 -8px 24px rgba(0, 0, 0, .45); }
+:root[data-theme="dark"] input, :root[data-theme="dark"] select, :root[data-theme="dark"] textarea { background: var(--field-bg); }
+:root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #7d8a81; }
+:root[data-theme="dark"] .card .card, :root[data-theme="dark"] .doc-side .set-item.on, :root[data-theme="dark"] .set-side nav a.set-home.on { background: var(--card-2); }
+:root[data-theme="dark"] tr.lined td { background: rgba(217, 174, 78, .08); }
+:root[data-theme="dark"] tbody tr:hover td { background: rgba(127, 191, 151, .06); }
+:root[data-theme="dark"] .cal-day.has { background: #1b3325; }
+:root[data-theme="dark"] .cal-day.has-tr:not(.has) { background: var(--blue-soft); }
+:root[data-theme="dark"] .chip-f.on span { background: rgba(0, 0, 0, .28); color: #fff; }
+:root[data-theme="dark"] .btn { background: var(--card-2); }
+:root[data-theme="dark"] .btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+:root[data-theme="dark"] .btn.primary:hover { background: #318150; border-color: #318150; color: #fff; }
+:root[data-theme="dark"] .btn.danger { background: transparent; }
+:root[data-theme="dark"] .seg { background: var(--card-2); }
+:root[data-theme="dark"] .pill.open-badge, :root[data-theme="dark"] .chip-f.offen.on, :root[data-theme="dark"] .chip-f.offen.on span { color: #1a1508; }
+:root[data-theme="dark"] .stat, :root[data-theme="dark"] .kpi { background: var(--card); }
+:root[data-theme="dark"] .bar { background: #4f9c6d; }
+:root[data-theme="dark"] .flash { background: var(--ok-soft); color: var(--ink); }
+:root[data-theme="dark"] .flash.error { background: var(--red-soft); color: #ffd9d4; }
+:root[data-theme="dark"] .flash.info { background: var(--warn-soft); color: var(--ink); }
+:root[data-theme="dark"] a.tab.on { background: var(--ok-soft); }
+:root[data-theme="dark"] .menu-head .avatar, :root[data-theme="dark"] .avatar { background: #24603a; }
+:root[data-theme="dark"] code { background: var(--field-bg); }
+:root[data-theme="dark"] .report { background: var(--field-bg); }
