@@ -58,7 +58,7 @@
   {% if free == 0 and mine not in ('ja', 'spaeter') %}<p class="muted small">Alle Stände sind belegt.</p>{% endif %}
   {% if mine in ('ja', 'spaeter') %}
   <p class="small" style="margin:8px 0 0">{% if me.cal_token %}<span class="muted">Kommt automatisch in deinen Kalender.</span>{% else %}<a class="btn small-btn" href="{{ url_for('training_ics', slot_id=s.id, iso=d) }}">📅 In meinen Kalender</a>
-    <a class="muted" href="{{ url_for('profile') }}#kalender">Automatisch?</a>{% endif %}</p>
+    <a class="muted" href="{{ url_for('profile', bereich='kalender') }}">Automatisch?</a>{% endif %}</p>
   {% endif %}
 </section>
 {% elif past %}

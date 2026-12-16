@@ -1461,3 +1461,17 @@ a.menu-head.on { background: var(--ok-soft); }
 @media (max-width: 860px) {
   .cfg-layout .doc-side[open] nav { max-height: 60vh; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
 }
+/* Burger-Menü: Hauptbereiche als Kacheln, darunter gegliederte Gruppen */
+.menu-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px 2px 8px; }
+.menu-tile { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: var(--r-ctl);
+  border: 1px solid var(--line); color: var(--ink); font-size: .8rem; font-weight: 650; text-align: center; line-height: 1.15; }
+.menu-tile svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-tile:hover { text-decoration: none; background: var(--ok-soft); }
+.menu-tile.on { background: var(--green); border-color: var(--green); color: #fff; }
+.menu-tile span { font-stretch: 74%; font-size: .86rem; overflow-wrap: normal; white-space: nowrap; }
+@media (max-width: 360px) { .menu-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.usermenu .menu-sep { border: 0; padding: 8px 10px 2px; }
+@media (max-width: 760px) {
+  .menu-tiles { display: grid; }
+  .usermenu .mi { padding: 11px 12px; }
+}

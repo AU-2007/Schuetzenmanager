@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<div class="doc-layout cfg-layout acc-layout">
+  <aside class="doc-aside">
+    <details class="doc-side card set-side" open id="cfg-side">
+      <summary>Mein Konto</summary>
+      <nav aria-label="Mein Konto">
+        {% for g in account_nav() %}
+        <div class="set-group">
+          <div class="set-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{{ g.icon }}</svg>{{ g.title }}</div>
+          {% for i in g["items"] %}<a class="set-item {{ 'on' if i.on }}" href="{{ i.url }}" {{ 'aria-current=page' if i.on }}>{{ i.label }}</a>{% endfor %}
+        </div>
+        {% endfor %}
+      </nav>
+    </details>
+  </aside>
+  <article class="doc-main">{% block page %}{% endblock %}</article>
+</div>
+<script>
+(function () {
+  var s = document.getElementById('cfg-side');
+  if (s && window.matchMedia('(max-width: 860px)').matches) s.removeAttribute('open');
+})();
+</script>
+{% endblock %}

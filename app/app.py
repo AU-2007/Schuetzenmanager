@@ -1121,7 +1121,7 @@ def password():
     """Erzwungene Passwortänderung beim ersten Login. Sonst: Profilseite."""
     u = current_user()
     if request.method == "GET" and not u["must_change_pw"]:
-        return redirect(url_for("profile") + "#passwort")
+        return redirect(url_for("profile", bereich="passwort"))
     if request.method == "POST":
         old, new, new2 = (request.form.get(k, "") for k in ("old", "new", "new2"))
         if not check_password_hash(u["password_hash"], old):
@@ -1137,7 +1137,7 @@ def password():
             flash("Passwort geändert.", "ok")
             return redirect(url_for("index") if u["must_change_pw"] else url_for("profile"))
     if not u["must_change_pw"]:
-        return redirect(url_for("profile") + "#passwort")
+        return redirect(url_for("profile", bereich="passwort"))
     return render_template("password.html")
 
 
@@ -1778,7 +1778,7 @@ def push_test():
         parts.append(f"E-Mail an {u['email']}")
     flash("Test geschickt: " + " und ".join(parts) + "." if parts else
           "Konnte nichts senden. Push auf diesem Gerät einschalten oder eine E-Mail-Adresse bestätigen.", "ok" if parts else "error")
-    return redirect(url_for("profile") + "#push")
+    return redirect(url_for("profile", bereich="benachrichtigungen"))
 
 
 @app.route("/push/einstellungen", methods=["POST"])
@@ -1795,7 +1795,7 @@ def push_prefs():
         flash("Gespeichert. Für E-Mails bitte noch unten eine Adresse eintragen und bestätigen.", "info")
     else:
         flash("Gespeichert.", "ok")
-    return redirect(url_for("profile") + "#push")
+    return redirect(url_for("profile", bereich="benachrichtigungen"))
 
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@([A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,63}$")
@@ -1809,17 +1809,17 @@ def email_set():
     if not addr:
         ex("UPDATE users SET email='', email_ok=0, email_token=NULL WHERE id=?", (u["id"],))
         flash("E-Mail-Adresse entfernt.", "ok")
-        return redirect(url_for("profile") + "#push")
+        return redirect(url_for("profile", bereich="benachrichtigungen"))
     if not EMAIL_RE.match(addr):
         flash("Die E-Mail-Adresse ist ungültig.", "error")
-        return redirect(url_for("profile") + "#push")
+        return redirect(url_for("profile", bereich="benachrichtigungen"))
     if not mail_ready():
         flash("Der Verein hat den E-Mail-Versand noch nicht eingerichtet. Bitte den Admin fragen.", "error")
-        return redirect(url_for("profile") + "#push")
+        return redirect(url_for("profile", bereich="benachrichtigungen"))
     last = session.get("mail_sent_at", 0)
     if time.time() - last < 60:
         flash("Bitte eine Minute warten, bevor du noch eine Bestätigung anforderst.", "info")
-        return redirect(url_for("profile") + "#push")
+        return redirect(url_for("profile", bereich="benachrichtigungen"))
     token = secrets.token_urlsafe(32)
     ex("UPDATE users SET email=?, email_ok=0, email_token=? WHERE id=?", (addr, token, u["id"]))
     link = url_for("email_confirm", token=token, _external=True)
@@ -1829,7 +1829,7 @@ def email_set():
                    "Wenn du das nicht warst, kannst du diese Mail einfach ignorieren.")
     flash(f"Wir haben dir einen Bestätigungslink an {addr} geschickt." if ok else
           "Die Mail ließ sich nicht verschicken. Bitte später noch einmal versuchen oder den Admin fragen.", "ok" if ok else "error")
-    return redirect(url_for("profile") + "#push")
+    return redirect(url_for("profile", bereich="benachrichtigungen"))
 
 
 @app.route("/email/bestaetigen/<token>")
@@ -1843,7 +1843,7 @@ def email_confirm(token):
     else:
         ex("UPDATE users SET email_ok=1, email_token=NULL WHERE id=?", (row["id"],))
         flash(f"Danke! {row['email']} ist bestätigt. Welche Nachrichten per E-Mail kommen, stellst du im Profil ein.", "ok")
-    return redirect(url_for("profile") + "#push" if session.get("uid") else url_for("login"))
+    return redirect(url_for("profile", bereich="benachrichtigungen") if session.get("uid") else url_for("login"))
 
 
 @app.route("/verein/email", methods=["POST"])
@@ -1939,12 +1939,12 @@ def absence_add():
         end = date.fromisoformat(request.form.get("end", "") or request.form.get("start", ""))
     except ValueError:
         flash("Bitte ein gültiges Datum eingeben.", "error")
-        return redirect(url_for("profile") + "#abwesenheit")
+        return redirect(url_for("profile", bereich="abwesenheit"))
     if end < start:
         start, end = end, start
     if end < date.today() or (end - start).days > 366:
         flash("Der Zeitraum muss in der Zukunft liegen und darf höchstens ein Jahr lang sein.", "error")
-        return redirect(url_for("profile") + "#abwesenheit")
+        return redirect(url_for("profile", bereich="abwesenheit"))
     conn = db()
     conn.execute("INSERT INTO absences (user_id, start, end, note, created) VALUES (?,?,?,?,?)",
                  (u["id"], start.isoformat(), end.isoformat(), request.form.get("note", "").strip()[:100],
@@ -1958,7 +1958,7 @@ def absence_add():
     conn.commit()
     flash(f"Abwesenheit eingetragen. {len(hit)} Wettkampf{'' if len(hit) == 1 else 'e'} automatisch abgesagt."
           if hit else "Abwesenheit eingetragen. Wettkämpfe in diesem Zeitraum werden automatisch abgesagt.", "ok")
-    return redirect(url_for("profile") + "#abwesenheit")
+    return redirect(url_for("profile", bereich="abwesenheit"))
 
 
 @app.route("/abwesenheit/<int:aid>/loeschen", methods=["POST"])
@@ -1979,7 +1979,7 @@ def absence_delete(aid):
     conn.commit()
     flash("Abwesenheit gelöscht." + (f" {cur.rowcount} Wettkämpfe sind wieder offen – bitte neu zu- oder absagen."
                                      if cur.rowcount else ""), "ok")
-    return redirect(url_for("profile") + "#abwesenheit")
+    return redirect(url_for("profile", bereich="abwesenheit"))
 
 
 def my_absences(uid):
@@ -2187,9 +2187,41 @@ def user_stats(uid):
             "best": max(rings) if rings else None, "bars": bars}
 
 
+PROFILE_PAGES = {"aussehen": "Profilbild & Darstellung", "abwesenheit": "Abwesenheit",
+                 "benachrichtigungen": "Benachrichtigungen", "kalender": "Handy-Kalender", "passwort": "Passwort ändern"}
+
+
+def account_nav():
+    """Seitenleiste „Mein Konto“: Oberpunkte mit Unterpunkten."""
+    ep, b = request.endpoint, (request.view_args or {}).get("bereich", "")
+
+    def it(label, endpoint, desc="", **kw):
+        on = ep == endpoint and (kw.get("bereich", "") == b if endpoint == "profile" else not (request.view_args or {}).get("uid"))
+        return {"label": label, "url": url_for(endpoint, **kw), "on": on, "desc": desc}
+    groups = [
+        ("Mein Konto", "user", [it("Übersicht", "profile", desc="Name, Ausweisnummern, Mannschaften"),
+                                it("Profilbild & Darstellung", "profile", bereich="aussehen", desc="Foto, Hell/Dunkel, Farbe")]),
+        ("Termine", "calendar", [it("Abwesenheit", "profile", bereich="abwesenheit", desc="Urlaub oder krank eintragen"),
+                                 it("Benachrichtigungen", "profile", bereich="benachrichtigungen", desc="Push aufs Handy oder E-Mail"),
+                                 it("Handy-Kalender", "profile", bereich="kalender", desc="Termine automatisch im Kalender")]),
+        ("Schießen", "chart", [it("Meine Statistik", "stats", desc="Schnitt, Bestwert und Verlauf")]),
+        ("Sicherheit", "shield", [it("Sicherheit & Anmeldung", "security", desc="Passkey, Authenticator-App, Geräte"),
+                                  it("Passwort ändern", "profile", bereich="passwort", desc="Neues Passwort festlegen")]),
+    ]
+    from markupsafe import Markup
+    icon = lambda n: Markup(ICONS.get(n) or DOC_ICONS.get(n, ""))
+    return [{"title": t, "icon": icon(i), "items": items} for t, i, items in groups]
+
+
+app.jinja_env.globals["account_nav"] = account_nav
+
+
 @app.route("/profil", methods=["GET", "POST"])
+@app.route("/profil/<bereich>", methods=["GET", "POST"])
 @login_required
-def profile():
+def profile(bereich=""):
+    if bereich and bereich not in PROFILE_PAGES:
+        abort(404)
     u = current_user()
     if request.method == "POST":
         action = request.form.get("action")
@@ -2218,16 +2250,16 @@ def profile():
             ex("UPDATE users SET cal_token=? WHERE id=?", (secrets.token_urlsafe(32), u["id"]))
             flash("Neuer Kalender-Link erzeugt. Der alte funktioniert nicht mehr." if action == "cal_new"
                   else "Fast fertig: jetzt noch auf den Knopf unten tippen.", "ok")
-            return redirect(url_for("profile") + "#kalender")
+            return redirect(url_for("profile", bereich="kalender"))
         elif action == "cal_off":
             ex("UPDATE users SET cal_token=NULL WHERE id=?", (u["id"],))
             flash("Kalender getrennt. Die Termine verschwinden beim nächsten Abgleich.", "ok")
-            return redirect(url_for("profile") + "#kalender")
+            return redirect(url_for("profile", bereich="kalender"))
         elif action == "cal_scope":
             scope = request.form.get("scope") if request.form.get("scope") in CAL_SCOPES else "zusage"
             ex("UPDATE users SET cal_scope=? WHERE id=?", (scope, u["id"]))
             flash("Gespeichert. Dein Kalender übernimmt das beim nächsten Abgleich.", "ok")
-            return redirect(url_for("profile") + "#kalender")
+            return redirect(url_for("profile", bereich="kalender"))
         elif action == "avatar_delete":
             try:
                 os.remove(os.path.join(AVATAR_DIR, f"{u['id']}.jpg"))
@@ -2235,14 +2267,17 @@ def profile():
                 pass
             ex("UPDATE users SET avatar=0 WHERE id=?", (u["id"],))
             flash("Profilbild entfernt.", "ok")
-        return redirect(url_for("profile"))
+        if action in ("look", "avatar", "avatar_delete"):
+            return redirect(url_for("profile", bereich="aussehen"))
+        return redirect(url_for("profile", bereich=bereich or None))
     teams = q(f"SELECT name FROM teams WHERE id IN ({MY_TEAMS_SQL}) AND archived=0 ORDER BY name", {"u": u["id"]})
     cal_url = url_for("calendar_feed", token=u["cal_token"], _external=True) if u["cal_token"] else None
     try:
         push_key = vapid().public
     except Exception:
         push_key = ""
-    return render_template("profile.html", stats=user_stats(u["id"]), teams=teams, ACCENTS=ACCENTS, THEMES=THEMES,
+    return render_template("profile.html", bereich=bereich, PAGES=PROFILE_PAGES, stats=user_stats(u["id"]), teams=teams,
+                           ACCENTS=ACCENTS, THEMES=THEMES,
                            cal_url=cal_url, CAL_SCOPES=CAL_SCOPES, platform=device_platform(),
                            absences=my_absences(u["id"]), push_key=push_key, twofa=has_2fa(u),
                            NOTIFY_KINDS=NOTIFY_KINDS, NOTIFY_CHANNELS=NOTIFY_CHANNELS, notify_channel=notify_channel,

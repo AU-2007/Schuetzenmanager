@@ -18,7 +18,7 @@
     <details class="card help" id="kalender">
       <summary>Termine automatisch im Handy-Kalender</summary>
       <ol>
-        <li><a href="{{ url_for('profile') }}#kalender">Profil → Termine im Handy-Kalender</a> → <b>Kalender verbinden</b>.</li>
+        <li><a href="{{ url_for('profile', bereich='kalender') }}">Profil → Termine im Handy-Kalender</a> → <b>Kalender verbinden</b>.</li>
         {% if platform == 'apple' %}
         <li><b>Zum Kalender hinzufügen</b> tippen → <b>Abonnieren</b>. Fertig.</li>
         <li>Tipp: Einstellungen → Kalender → Accounts → Datenabgleich auf <b>Stündlich</b>.</li>
@@ -43,7 +43,7 @@
     <details class="card help">
       <summary>Profil, Profilbild, Darstellung, Passwort</summary>
       <ol>
-        <li>Oben rechts auf deinen Namen → <a href="{{ url_for('profile') }}">Mein Profil &amp; Einstellungen</a>.</li>
+        <li>Oben rechts auf deinen Namen (am Handy auf ☰) → <a href="{{ url_for('profile') }}">Profil &amp; Einstellungen</a>. Links bzw. oben steht die Seitenleiste „Mein Konto“ mit allen Unterseiten.</li>
         <li>Dort: Statistik, Profilbild, <b>Darstellung</b> (hell/dunkel, Farbe) und <b>Passwort ändern</b>.</li>
       </ol>
       <p class="tip">Passwort vergessen? Der Admin kann ein neues setzen. Danach wirst du auf allen Geräten abgemeldet.</p>
@@ -60,7 +60,7 @@
     </details>
     <details class="card help" id="hilfe-push">
       <summary>Benachrichtigungen: aufs Handy oder per E-Mail</summary>
-      <p>Was du bekommst und auf welchem Weg, stellst du selbst ein: <a href="{{ url_for('profile') }}#push">Profil → Benachrichtigungen</a>.</p>
+      <p>Was du bekommst und auf welchem Weg, stellst du selbst ein: <a href="{{ url_for('profile', bereich='benachrichtigungen') }}">Profil → Benachrichtigungen</a>.</p>
       <ol>
         <li>Für jede Art (Erinnerung, wenn du aufgestellt wirst) wählst du <b>Push</b>, <b>E-Mail</b>, <b>beides</b> oder <b>aus</b>.</li>
         <li><b>Push aufs Handy:</b> <b>Auf diesem Gerät einschalten</b> und erlauben. Das geht pro Gerät, also auch auf Handy und PC.</li>
@@ -72,7 +72,7 @@
     <details class="card help" id="hilfe-abwesenheit">
       <summary>Urlaub oder krank: Abwesenheit eintragen</summary>
       <ol>
-        <li><a href="{{ url_for('profile') }}#abwesenheit">Profil → Abwesenheit</a> → Von und Bis wählen → <b>Abwesenheit eintragen</b>.</li>
+        <li><a href="{{ url_for('profile', bereich='abwesenheit') }}">Profil → Abwesenheit</a> → Von und Bis wählen → <b>Abwesenheit eintragen</b>.</li>
         <li>Alle Wettkämpfe in dem Zeitraum werden automatisch abgesagt, auch die, die erst später angelegt werden. Der Mannschaftsführer sieht „Abwesend“.</li>
         <li>Löschst du die Abwesenheit, sind diese Termine wieder offen.</li>
       </ol>
@@ -84,7 +84,7 @@
         <li><b>Terminabstimmung:</b> Steht noch kein Datum fest, gibt es mehrere Vorschläge. Wähle bei jedem <b>Kann</b>, <b>Vielleicht</b> oder <b>Kann nicht</b> und speichere. In der Tabelle siehst du, wer wann kann.</li>
         <li><b>Fester Termin:</b> Antworte mit <b>Zusage</b>, <b>Vielleicht</b> oder <b>Absage</b>. Bei Zusage kannst du Gäste (z. B. Partner) und einen Kommentar angeben.</li>
         <li>Ist der Termin festgelegt, wird deine Abstimmung automatisch als Antwort übernommen. Du kannst sie bis zum Anmeldeschluss ändern.</li>
-        <li>Zugesagte Events landen in deinem <a href="{{ url_for('profile') }}#kalender">Handy-Kalender</a>. Ob du bei neuen Events eine Nachricht bekommst, stellst du unter Benachrichtigungen ein.</li>
+        <li>Zugesagte Events landen in deinem <a href="{{ url_for('profile', bereich='kalender') }}">Handy-Kalender</a>. Ob du bei neuen Events eine Nachricht bekommst, stellst du unter Benachrichtigungen ein.</li>
       </ol>
       {% if can_cancel %}<p class="tip">Anlegen dürfen Admins, Mannschaftsführer und Trainer: <b>+ Neues Event</b> → festen Termin oder Terminabstimmung wählen, Zielgruppe (ganzer Verein, eine Mannschaft oder Trainingsgruppe), optional Kosten, Anmeldeschluss und Höchstzahl. Bei der Abstimmung legst du am Ende mit <b>Diesen Termin festlegen</b> das Datum fest. Ändern, absagen oder löschen darf nur, wer das Event angelegt hat, und der Admin.</p>{% endif %}
     </details>

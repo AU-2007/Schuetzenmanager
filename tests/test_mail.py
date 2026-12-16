@@ -68,7 +68,7 @@ def post(c, url, data=None, **kw):
 adm = login("admin", "adminpass1"); anna = login("anna", "passwort12"); bert = login("bert", "passwort12"); lisa = login("lisa", "passwort12")
 
 # ---- ohne SMTP: E-Mail nicht wählbar/eintragbar
-check("noch nicht eingerichtet" in anna.get("/profil").get_data(as_text=True), "profile says not configured")
+check("noch nicht eingerichtet" in anna.get("/profil/benachrichtigungen").get_data(as_text=True), "profile says not configured")
 r = post(anna, "/email", {"email": "anna@example.org"}, follow_redirects=True)
 check("noch nicht eingerichtet" in r.get_data(as_text=True), "no smtp: rejected")
 
@@ -95,7 +95,7 @@ r = post(anna, "/email", {"email": "anna@example.org"}, follow_redirects=True)
 check("Bestätigungslink an anna@example.org" in r.get_data(as_text=True) and wait_mail(n0 + 1), "confirmation sent")
 _, text = body()
 link = re.search(r"http://localhost(/email/bestaetigen/[\w-]+)", text).group(1)
-check("noch nicht bestätigt" in anna.get("/profil").get_data(as_text=True), "pending shown")
+check("noch nicht bestätigt" in anna.get("/profil/benachrichtigungen").get_data(as_text=True), "pending shown")
 r = post(anna, "/email", {"email": "anna2@example.org"}, follow_redirects=True)
 check("eine Minute warten" in r.get_data(as_text=True), "rate limited")
 other = app.test_client()
@@ -112,8 +112,8 @@ db.execute("UPDATE users SET email='lisa@example.org', email_ok=1 WHERE id=?", (
 post(anna, "/push/einstellungen", {"notify_remind": "email", "notify_lineup": "beides", "notify_absage": "bogus"})
 row = db.execute("SELECT notify_remind, notify_lineup, notify_absage FROM users WHERE id=?", (U["anna"],)).fetchone()
 check(tuple(row) == ("email", "beides", "push"), tuple(row))
-check("notify_absage" not in anna.get("/profil").get_data(as_text=True), "absage option only for leaders")
-check('name="notify_absage"' in lisa.get("/profil").get_data(as_text=True), "leader sees absage option")
+check("notify_absage" not in anna.get("/profil/benachrichtigungen").get_data(as_text=True), "absage option only for leaders")
+check('name="notify_absage"' in lisa.get("/profil/benachrichtigungen").get_data(as_text=True), "leader sees absage option")
 post(bert, "/push/einstellungen", {"notify_remind": "email", "notify_lineup": "email"})
 post(lisa, "/push/einstellungen", {"notify_remind": "aus", "notify_lineup": "aus", "notify_absage": "email"})
 

@@ -39,26 +39,30 @@
       </summary>
       {% macro mi(href, icon, label, on=False, cls='') %}<a href="{{ href }}" class="mi {{ 'on' if on }} {{ cls }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS[icon]|safe }}</svg><span>{{ label }}</span></a>{% endmacro %}
       <div class="menu">
-        <a class="menu-head {{ 'on' if ep == 'profile' }}" href="{{ url_for('profile') }}">
+        <a class="menu-head" href="{{ url_for('profile') }}">
           {% if me.avatar %}<img class="avatar" src="{{ url_for('avatar', uid=me.id, v=me.avatar) }}" alt="">{% else %}<span class="avatar initials">{{ me.name[:1] }}</span>{% endif %}
           <div><b>{{ me.name }}</b><span class="muted small">{{ ROLES[me.role] }} · Profil &amp; Einstellungen</span></div>
         </a>
-        {# Auf dem Handy steht hier die Hauptnavigation (die Leiste oben ist dann ausgeblendet) #}
-        <div class="menu-group menu-nav">
-          {{ mi(url_for('index'), 'home', 'Übersicht', ep == 'index') }}
-          {{ mi(url_for('schedule'), 'calendar', 'Termine', ep in ('schedule','training','training_detail','training_slots')) }}
-          {{ mi(url_for('events'), 'star', 'Events', (ep or '').startswith('event')) }}
-          {{ mi(url_for('teams'), 'users', 'Mannschaften', ep in ('teams','team','match','match_edit','team_edit','rwk_import')) }}
-        </div>
+        {# Auf dem Handy stehen hier die vier Hauptbereiche als Kacheln (die Leiste oben ist dann ausgeblendet) #}
+        {% macro tile(href, icon, label, on) %}<a href="{{ href }}" class="menu-tile {{ 'on' if on }}" {{ 'aria-current=page' if on }}><svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS[icon]|safe }}</svg><span>{{ label }}</span></a>{% endmacro %}
+        <nav class="menu-nav menu-tiles" aria-label="Bereiche">
+          {{ tile(url_for('index'), 'home', 'Übersicht', ep == 'index') }}
+          {{ tile(url_for('schedule'), 'calendar', 'Termine', ep in ('schedule','training','training_detail')) }}
+          {{ tile(url_for('events'), 'star', 'Events', (ep or '').startswith('event')) }}
+          {{ tile(url_for('teams'), 'users', 'Mannschaften', ep in ('teams','team','match','match_edit','team_edit','rwk_import')) }}
+        </nav>
+        {% set acc_on = ep in ('profile', 'security') or (ep == 'stats' and not (request.view_args or {}).get('uid')) %}
+        {% set pb = (request.view_args or {}).get('bereich', '') if ep == 'profile' else None %}
         <div class="menu-group">
           <div class="menu-sep">Mein Konto</div>
-          {{ mi(url_for('profile') ~ '#push', 'bell', 'Benachrichtigungen') }}
-          {{ mi(url_for('profile') ~ '#kalender', 'calendar', 'Handy-Kalender') }}
-          {{ mi(url_for('stats'), 'chart', 'Meine Statistik', ep == 'stats') }}
-          {{ mi(url_for('security'), 'shield', 'Sicherheit & Anmeldung', ep == 'security') }}
+          {{ mi(url_for('profile'), 'user', 'Profil & Einstellungen', acc_on and pb not in ('abwesenheit', 'benachrichtigungen') and ep != 'stats') }}
+          {{ mi(url_for('profile', bereich='abwesenheit'), 'calendar', 'Abwesenheit', pb == 'abwesenheit') }}
+          {{ mi(url_for('profile', bereich='benachrichtigungen'), 'bell', 'Benachrichtigungen', pb == 'benachrichtigungen') }}
+          {{ mi(url_for('stats'), 'chart', 'Meine Statistik', ep == 'stats' and acc_on) }}
         </div>
+        {% set snav = settings_nav() %}
         <div class="menu-group">
-          {% set snav = settings_nav() %}
+          <div class="menu-sep">{{ 'Verein' if snav else 'Hilfe' }}</div>
           {% if snav %}{{ mi(url_for('cfg_home'), 'tool', 'App-Einstellungen' if me.role == 'admin' else 'Verwaltung', snav|map(attribute='items')|sum(start=[])|selectattr('on')|list|length > 0 or ep == 'cfg_home') }}{% endif %}
           {{ mi(url_for('help_page'), 'help', 'Anleitungen', ep in ('help_page', 'help_app') or ((ep or '').startswith('doc_') and ep != 'doc_unifi')) }}
         </div>
@@ -76,9 +80,9 @@
   {% endwith %}
   {% set ics_offer = session.pop('ics_offer', None) if me else None %}
   {% if ics_offer and ics_offer.startswith('/') %}<div class="flash ok ics-offer"><a class="btn small-btn primary" href="{{ ics_offer }}">📅 In meinen Kalender eintragen</a>
-    <a class="small" href="{{ url_for('profile') }}#kalender">Immer automatisch?</a></div>{% endif %}
+    <a class="small" href="{{ url_for('profile', bereich='kalender') }}">Immer automatisch?</a></div>{% endif %}
   </div>
-  {% block content %}{% endblock %}
+  {% block content %}{% block page %}{% endblock %}{% endblock %}
 </main>
 <script>
   // Abgelaufene Wettkämpfe: vor dem Speichern nachfragen (Formulare mit data-past)

@@ -1,6 +1,7 @@
-{% extends "base.html" %}
-{% block title %}Mein Profil{% endblock %}
-{% block content %}
+{% extends "account_layout.html" %}
+{% block title %}{{ PAGES.get(bereich, 'Mein Konto') }}{% endblock %}
+{% block page %}
+{% if not bereich %}
 <div class="profile-head">
   {% if me.avatar %}<img class="avatar xl" src="{{ url_for('avatar', uid=me.id, v=me.avatar) }}" alt="Profilbild">{% else %}<span class="avatar xl initials">{{ me.name[:1] }}</span>{% endif %}
   <div>
@@ -42,9 +43,72 @@
   </a>
 </section>
 
+
+{# ---------- Bereiche ---------- #}
+<div class="set-overview acc-overview">
+  {% for g in account_nav() %}
+  <section class="card set-card">
+    <h2><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{{ g.icon }}</svg>{{ g.title }}</h2>
+    <ul>{% for i in g["items"] if not i.on %}<li><a href="{{ i.url }}"><b>{{ i.label }}</b><span class="muted small">{{ i.desc }}</span></a></li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+<script>
+  // alte Links wie /profil#kalender auf die neuen Unterseiten führen
+  (function () { var m = {'#kalender': 'kalender', '#push': 'benachrichtigungen', '#email': 'benachrichtigungen', '#abwesenheit': 'abwesenheit', '#passwort': 'passwort'};
+    var t = m[location.hash]; if (t) location.replace('{{ url_for('profile') }}/' + t + (location.hash === '#email' ? '#email' : '')); })();
+</script>
+{% endif %}
+{% if bereich == 'aussehen' %}
+<h1>Profilbild &amp; Darstellung</h1>
+{# ---------- Profilbild ---------- #}
+<section>
+  <h2>Profilbild</h2>
+  <div class="card stack">
+    <form method="post" enctype="multipart/form-data" class="inline wrap" id="avatar-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="avatar">
+      <label class="btn small-btn file-btn">Bild auswählen<input type="file" name="avatar" accept="image/*" onchange="this.form.submit()"></label>
+    </form>
+    {% if me.avatar %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="avatar_delete">
+      <button class="linkbtn small">Profilbild entfernen</button></form>
+    {% endif %}
+    <p class="muted small" style="margin:0">Das Bild wird quadratisch zugeschnitten und nur für angemeldete Vereinsmitglieder angezeigt.</p>
+  </div>
+</section>
+
+{# ---------- Darstellung ---------- #}
+<section>
+  <h2>Darstellung</h2>
+  <form method="post" class="card stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="look">
+    <div>
+      <div class="field-label">Modus</div>
+      <div class="choice-row">
+        {% for k, label in THEMES.items() %}
+        <label class="choice"><input type="radio" name="theme" value="{{ k }}" {{ 'checked' if me.theme == k }}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div>
+      <div class="field-label">Farbe</div>
+      <div class="choice-row">
+        {% for k, a in ACCENTS.items() %}
+        <label class="choice swatch"><input type="radio" name="accent" value="{{ k }}" {{ 'checked' if me.accent == k }}><span><i style="background: {{ a[2] }}"></i>{{ a[0] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <button class="btn primary">Speichern</button>
+  </form>
+</section>
+
+{% endif %}
+{% if bereich == 'abwesenheit' %}
+<h1>Abwesenheit</h1>
 {# ---------- Abwesenheit ---------- #}
 <section id="abwesenheit">
-  <h2>Abwesenheit</h2>
   <div class="card stack">
     <p class="small" style="margin:0">Urlaub oder krank? Trag den Zeitraum ein – alle Wettkämpfe darin werden automatisch abgesagt, auch die, die später noch dazukommen.</p>
     {% if absences %}
@@ -70,9 +134,11 @@
   </div>
 </section>
 
+{% endif %}
+{% if bereich == 'benachrichtigungen' %}
+<h1>Benachrichtigungen</h1>
 {# ---------- Benachrichtigungen ---------- #}
 <section id="push">
-  <h2>Benachrichtigungen</h2>
   <div class="card stack">
     <p class="small" style="margin:0">Die App kann dich erinnern, wenn du bei einem Wettkampf noch nicht geantwortet hast, und dir sagen, wenn du aufgestellt wirst. Du entscheidest für jede Nachricht, ob sie aufs Handy (Push), per E-Mail oder gar nicht kommt.</p>
     <form method="post" action="{{ url_for('push_prefs') }}" class="stack notify-form">
@@ -124,10 +190,12 @@
 </section>
 <script src="{{ url_for('static', filename='js/push.js') }}"></script>
 
+{% endif %}
+{% if bereich == 'kalender' %}
+<h1>Handy-Kalender</h1>
 {# ---------- Kalender-Abo ---------- #}
 {% set webcal = cal_url|replace('https://', 'webcal://')|replace('http://', 'webcal://') if cal_url else '' %}
 <section id="kalender">
-  <h2>Termine im Handy-Kalender</h2>
   <div class="card stack">
     {% if not cal_url %}
     <p style="margin:0">Zugesagte Termine landen automatisch in deinem Kalender, Absagen verschwinden wieder.</p>
@@ -193,52 +261,11 @@
   </div>
 </section>
 
-{# ---------- Profilbild ---------- #}
-<section>
-  <h2>Profilbild</h2>
-  <div class="card stack">
-    <form method="post" enctype="multipart/form-data" class="inline wrap" id="avatar-form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="action" value="avatar">
-      <label class="btn small-btn file-btn">Bild auswählen<input type="file" name="avatar" accept="image/*" onchange="this.form.submit()"></label>
-    </form>
-    {% if me.avatar %}
-    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="avatar_delete">
-      <button class="linkbtn small">Profilbild entfernen</button></form>
-    {% endif %}
-    <p class="muted small" style="margin:0">Das Bild wird quadratisch zugeschnitten und nur für angemeldete Vereinsmitglieder angezeigt.</p>
-  </div>
-</section>
-
-{# ---------- Darstellung ---------- #}
-<section>
-  <h2>Darstellung</h2>
-  <form method="post" class="card stack">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="action" value="look">
-    <div>
-      <div class="field-label">Modus</div>
-      <div class="choice-row">
-        {% for k, label in THEMES.items() %}
-        <label class="choice"><input type="radio" name="theme" value="{{ k }}" {{ 'checked' if me.theme == k }}><span>{{ label }}</span></label>
-        {% endfor %}
-      </div>
-    </div>
-    <div>
-      <div class="field-label">Farbe</div>
-      <div class="choice-row">
-        {% for k, a in ACCENTS.items() %}
-        <label class="choice swatch"><input type="radio" name="accent" value="{{ k }}" {{ 'checked' if me.accent == k }}><span><i style="background: {{ a[2] }}"></i>{{ a[0] }}</span></label>
-        {% endfor %}
-      </div>
-    </div>
-    <button class="btn primary">Speichern</button>
-  </form>
-</section>
-
+{% endif %}
+{% if bereich == 'passwort' %}
+<h1>Passwort ändern</h1>
 {# ---------- Passwort ---------- #}
 <section id="passwort">
-  <h2>Passwort ändern</h2>
   <form method="post" action="{{ url_for('password') }}" class="card stack narrow">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Aktuelles Passwort<input name="old" type="password" autocomplete="current-password" required></label>
@@ -247,4 +274,6 @@
     <button class="btn primary">Passwort ändern</button>
   </form>
 </section>
+
+{% endif %}
 {% endblock %}

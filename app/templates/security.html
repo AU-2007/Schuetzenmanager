@@ -1,7 +1,6 @@
-{% extends "base.html" %}
+{% extends "account_layout.html" %}
 {% block title %}Sicherheit{% endblock %}
-{% block content %}
-<p><a class="back" href="{{ url_for('profile') }}">← Profil</a></p>
+{% block page %}
 <h1>Sicherheit &amp; Anmeldung</h1>
 
 {% if must and not active %}
@@ -107,6 +106,6 @@
   </div>
 </section>
 {% endif %}
-<p class="muted small">Passwort ändern: <a href="{{ url_for('profile') }}#passwort">im Profil</a>.</p>
+<p class="muted small">Passwort ändern: <a href="{{ url_for('profile', bereich='passwort') }}">im Profil</a>.</p>
 <script src="{{ url_for('static', filename='js/passkey.js') }}"></script>
 {% endblock %}

@@ -157,5 +157,5 @@ check(sorted(r[0] for r in db.execute("SELECT date FROM event_options WHERE even
 c = login("anna"); r = c.post(f"/veranstaltung/{e4}/antwort", data={"status": "ja"})
 check(r.status_code in (400, 403), "csrf required")
 # Benachrichtigungsart im Profil wählbar
-check('name="notify_event"' in anna.get("/profil").get_data(as_text=True), "notify kind in profile")
+check('name="notify_event"' in anna.get("/profil/benachrichtigungen").get_data(as_text=True), "notify kind in profile")
 print("EVENTS OK", ok)

@@ -36,5 +36,6 @@ s.post("/login", data={"username": "jens", "password": "passwort12", "csrf": "t"
 b = s.get("/termine").get_data(as_text=True)
 check("Alte Saison" not in b and ("Diese Saison" in b or start >= today), "past list limited to current season")
 check('class="wrap wide"' in b and 'top-inner wide' in b and "sched-cols" in b, "wide layout on Termine")
-check('class="wrap "' in s.get("/profil").get_data(as_text=True), "forms stay narrow")
+b = s.get("/profil/passwort").get_data(as_text=True)
+check("acc-layout" in b and 'class="card stack narrow"' in b, "account pages: sidebar, forms stay narrow")
 print("TEMPO OK", ok)

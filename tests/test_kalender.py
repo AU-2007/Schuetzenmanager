@@ -35,26 +35,26 @@ db.execute("INSERT INTO training_slots(id, weekday, start, end, title, lanes, lo
 db.commit()
 
 j = login("jens", "passwort12"); e = login("eva", "passwort12")
-body = j.get("/profil").get_data(as_text=True)
+body = j.get("/profil/kalender").get_data(as_text=True)
 check("Kalender verbinden" in body, "profile card")
 check(post(j, "/profil", {"action": "cal_on"}).status_code == 302, "cal on")
 tok = db.execute("SELECT cal_token FROM users WHERE id=?", (jid,)).fetchone()[0]
 check(tok and len(tok) >= 40, "token")
-body = j.get("/profil").get_data(as_text=True)
+body = j.get("/profil/kalender").get_data(as_text=True)
 check(f"/kalender/{tok}.ics" in body and "webcal://" in body and "calendar.google.com" in body, "link shown")
 
 AND = {"User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 SamsungBrowser/25.0"}
 IOS = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15"}
-b = j.get("/profil", headers=AND).get_data(as_text=True)
+b = j.get("/profil/kalender", headers=AND).get_data(as_text=True)
 check("Mit Google-Kalender verbinden" in b and "play.google.com" not in b and "1,99" not in b and "Synchronisieren“ einschalten" in b, "android view free + sync hint")
-b = j.get("/profil", headers=IOS).get_data(as_text=True)
+b = j.get("/profil/kalender", headers=IOS).get_data(as_text=True)
 check("Zum Kalender hinzufügen" in b and "ICSx" not in b and 'href="webcal://' in b, "ios view")
 anon = app.test_client()
 def feed(t=tok):
     return anon.get(f"/kalender/{t}.ics")
-check("noch nicht abgerufen" in j.get("/profil").get_data(as_text=True), "not fetched yet")
+check("noch nicht abgerufen" in j.get("/profil/kalender").get_data(as_text=True), "not fetched yet")
 r = anon.get(f"/kalender/{tok}.ics", headers={"User-Agent": "Google-Calendar-Importer"})
-check("Zuletzt abgerufen" in j.get("/profil").get_data(as_text=True) and "Google Kalender" in j.get("/profil").get_data(as_text=True), "fetch recorded")
+check("Zuletzt abgerufen" in j.get("/profil/kalender").get_data(as_text=True) and "Google Kalender" in j.get("/profil/kalender").get_data(as_text=True), "fetch recorded")
 r = feed(); txt = r.get_data(as_text=True)
 check(r.status_code == 200 and r.headers["Content-Type"].startswith("text/calendar"), "feed ok")
 check(txt.startswith("BEGIN:VCALENDAR\r\n") and txt.endswith("END:VCALENDAR\r\n"), "crlf")
@@ -143,7 +143,7 @@ check(feed(tok2).status_code == 404, "locked user")
 db.execute("UPDATE users SET active=1 WHERE id=?", (jid,)); db.commit()
 # aus
 post(j, "/profil", {"action": "cal_off"})
-check(feed(tok2).status_code == 404 and "Kalender verbinden" in j.get("/profil").get_data(as_text=True), "off")
+check(feed(tok2).status_code == 404 and "Kalender verbinden" in j.get("/profil/kalender").get_data(as_text=True), "off")
 # Feed ist ohne Session erreichbar, sonst nichts
 check(anon.get("/profil").status_code in (302, 401), "profile needs login")
 print("KALENDER OK", ok)

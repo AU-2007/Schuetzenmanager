@@ -1,5 +1,9 @@
 # Für Schützen
 
+Oben rechts auf deinen Namen (am Handy auf ☰) öffnet das Menü: oben die vier Bereiche Übersicht, Termine, Events und
+Mannschaften, darunter *Mein Konto*. Dort gibt es eine Seitenleiste mit Profilbild & Darstellung, Abwesenheit,
+Benachrichtigungen, Handy-Kalender, Meine Statistik, Sicherheit & Anmeldung und Passwort ändern.
+
 ## Zu- oder absagen
 
 Unter *Übersicht* stehen die Termine dieser Woche, unter *Termine* alle weiteren. Termin antippen und
