@@ -98,7 +98,7 @@ check(olaf.get(f"/veranstaltung/{e3}").status_code == 200 and anna.get(f"/verans
 # ---- Terminabstimmung
 SENT.clear()
 post(lisa, "/veranstaltungen/neu", {"title": "Weihnachtsfeier", "kind": "feier", "mode": "abstimmung", "audience": "alle",
-     "o0_date": d(30), "o0_time": "19:00", "o1_date": d(31), "o1_time": "18:00", "o2_date": d(37)})
+     "o0_date": d(30), "o0_time": "19:00", "o7_date": d(31), "o7_time": "18:00", "o23_date": d(37)})
 e4 = last_id()
 opts = [r[0] for r in db.execute("SELECT id FROM event_options WHERE event_id=? ORDER BY date", (e4,))]
 check(len(opts) == 3 and SENT[-1][1] == "Terminabstimmung: Weihnachtsfeier", "poll created + notified")

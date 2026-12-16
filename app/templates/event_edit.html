@@ -28,11 +28,16 @@
   </div>
   <div class="mode-fest">{{ slot_fields('', form.date, form.time, form.end_date, form.end_time) }}</div>
   <div class="mode-abst stack">
-    <p class="muted small" style="margin:0">Mindestens zwei Vorschläge. Jeder in der Zielgruppe kann dann „kann / vielleicht / kann nicht“ wählen, danach legst du den Termin fest.</p>
-    {% for i in range(6) %}
-    <fieldset class="ev-optrow"><legend class="small muted">Vorschlag {{ i + 1 }}</legend>
+    <p class="muted small" style="margin:0">Mindestens zwei Vorschläge, mit „+“ beliebig viele. Jeder in der Zielgruppe kann dann „kann / vielleicht / kann nicht“ wählen, danach legst du den Termin fest.</p>
+    {% set ns = namespace(rows=[]) %}
+    {% for k in form if k.startswith('o') and k.endswith('_date') and k[1:-5].isdigit() and form[k] %}{% set ns.rows = ns.rows + [k[1:-5]|int] %}{% endfor %}
+    <div class="ev-opts" data-prefix="o" data-label="Vorschlag">
+    {% for i in (ns.rows|sort or [0]) %}
+    <fieldset class="ev-optrow"><legend class="small muted">Vorschlag {{ loop.index }}</legend>
       {{ slot_fields('o%d_' % i, form['o%d_date' % i], form['o%d_time' % i], form['o%d_end_date' % i], form['o%d_end_time' % i]) }}</fieldset>
     {% endfor %}
+    </div>
+    <button type="button" class="btn add-opt" data-add-opt>+ Weiteren Termin vorschlagen</button>
   </div>
   {% elif ev.status == 'abstimmung' %}
   <div class="stack">
@@ -40,9 +45,10 @@
     {% for o in opts %}
     <label class="check"><input type="checkbox" name="drop_option" value="{{ o.id }}"> {{ o|zeitraum }} <span class="muted small">entfernen (Stimmen dazu gehen verloren)</span></label>
     {% endfor %}
-    {% for i in range(3) %}
-    <fieldset class="ev-optrow"><legend class="small muted">Weiterer Vorschlag {{ i + 1 }}</legend>{{ slot_fields('n%d_' % i) }}</fieldset>
-    {% endfor %}
+    <div class="ev-opts" data-prefix="n" data-label="Weiterer Vorschlag">
+    <fieldset class="ev-optrow"><legend class="small muted">Weiterer Vorschlag 1</legend>{{ slot_fields('n0_') }}</fieldset>
+    </div>
+    <button type="button" class="btn add-opt" data-add-opt>+ Weiteren Termin vorschlagen</button>
   </div>
   {% else %}
   {{ slot_fields('', form.date, form.time, form.end_date, form.end_time, True) }}
@@ -82,4 +88,19 @@
   <p class="muted small" style="margin:0">Absagen: bleibt sichtbar als „abgesagt“ und alle werden informiert. Löschen: ist weg, ohne Nachricht.</p>
 </section>
 {% endif %}
+<script>
+document.querySelectorAll('[data-add-opt]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.previousElementSibling, rows = box.querySelectorAll('.ev-optrow'), last = rows[rows.length - 1];
+    var p = box.dataset.prefix, next = 0;
+    box.querySelectorAll('input[name$="_date"]').forEach(function (i) {
+      var m = i.name.match(/^[on](\d+)_/); if (m) next = Math.max(next, +m[1] + 1);
+    });
+    var row = last.cloneNode(true);
+    row.querySelectorAll('input').forEach(function (i) { i.name = i.name.replace(/^[on]\d+_/, p + next + '_'); i.value = ''; });
+    row.querySelector('legend').textContent = box.dataset.label + ' ' + (rows.length + 1);
+    box.appendChild(row); row.querySelector('input').focus();
+  });
+});
+</script>
 {% endblock %}

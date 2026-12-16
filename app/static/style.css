@@ -1269,3 +1269,148 @@ details.ev-group summary { cursor: pointer; }
   .ev-slot { grid-template-columns: 1fr 1fr; }
 }
 .ev-meta a{text-decoration:underline;text-underline-offset:2px}
+
+/* ================================================================== Erscheinungsbild 2026
+   Vereinsgrün bleibt. Schrift: Archivo (variabel, selbst gehostet). Überschriften und Zahlen
+   schmal und kräftig wie auf einer Anzeigetafel, Fließtext normal breit. Flächen ohne Schatten,
+   feine Linien; Gold markiert nur, was gerade gilt (aktiver Reiter, offen, du). */
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-display: swap;
+  font-weight: 100 900; font-stretch: 62% 125%;
+  src: url(fonts/archivo-v1.woff2) format("woff2-variations"), url(fonts/archivo-v1.woff2) format("woff2");
+}
+:root {
+  --bg: #f1f4f0; --card: #ffffff; --ink: #16201a; --muted: #5a645c; --line: #dce3dc; --line-2: #bcc6bd; --field: #8a958c;
+  --green: #1e4a2d; --green-2: #2a6a40; --gold: #c29a3a; --gold-soft: #f5edd6; --gold-ink: #7a5c12;
+  --red: #a8352a; --red-soft: #f7e2de; --ok-soft: #e2eee4; --warn-soft: #faf0d4; --blue: #285a88; --blue-soft: #e1ebf5;
+  --radius: 14px; --r-ctl: 10px;
+  --shadow: 0 1px 0 rgba(22, 32, 26, .04);
+  --lift: 0 14px 36px rgba(22, 32, 26, .16), 0 2px 6px rgba(22, 32, 26, .06);
+  --display: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1511; --card: #172019; --ink: #e6ece6; --muted: #9ca89e; --line: #27322a; --line-2: #3a473d; --field: #6b7b6f;
+    --green: #2f7a4a; --green-2: #6cc08a; --gold: #d9ae4e; --gold-soft: #3a3120; --gold-ink: #e0b456;
+    --ok-soft: #1c3123; --warn-soft: #362f1d; --red: #ef8579; --red-soft: #3c2422; --blue: #79aee0; --blue-soft: #1a2a39;
+    --shadow: none; --lift: 0 14px 36px rgba(0, 0, 0, .5);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1511; --card: #172019; --ink: #e6ece6; --muted: #9ca89e; --line: #27322a; --line-2: #3a473d; --field: #6b7b6f;
+  --green: #2f7a4a; --green-2: #6cc08a; --gold: #d9ae4e; --gold-soft: #3a3120; --gold-ink: #e0b456;
+  --ok-soft: #1c3123; --warn-soft: #362f1d; --red: #ef8579; --red-soft: #3c2422; --blue: #79aee0; --blue-soft: #1a2a39;
+  --shadow: none; --lift: 0 14px 36px rgba(0, 0, 0, .5);
+}
+
+body { font-family: var(--display); font-stretch: 100%; font-size: 16px; line-height: 1.5; font-optical-sizing: auto;
+  font-feature-settings: "tnum" 0; }
+::selection { background: var(--gold-soft); }
+:focus-visible { outline: 2px solid var(--green-2); outline-offset: 2px; }
+
+/* Überschriften: schmal, schwer, eng */
+h1, h2, h3 { font-family: var(--display); }
+h1 { font-stretch: 78%; font-weight: 820; font-size: clamp(1.9rem, 1.45rem + 1.6vw, 2.5rem); line-height: 1.04;
+  letter-spacing: -.012em; margin: .35em 0 .3em; text-wrap: balance; }
+h2 { font-stretch: 86%; font-weight: 760; font-size: 1.28rem; line-height: 1.2; letter-spacing: -.004em; }
+h3 { font-stretch: 90%; font-weight: 720; }
+
+/* Zahlen wie auf der Anzeigetafel */
+.date-chip b, .ag-time, .score b, .stat b, .kpi b, .lanes-big b, .lane b, .cal-day, td.num, .ev-counts b, .rings-big {
+  font-stretch: 74%; font-variant-numeric: tabular-nums lining-nums; }
+.score b { font-size: clamp(2.6rem, 2rem + 3vw, 3.6rem); font-weight: 820; line-height: 1; letter-spacing: -.01em; }
+.score .vs { font-stretch: 74%; font-size: 2.2rem; }
+.stat b, .kpi b { font-weight: 800; font-size: 2rem; line-height: 1.05; }
+.ag-time { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; }
+.date-chip { border-radius: var(--r-ctl); padding: 7px 0 6px; }
+.date-chip b { font-size: 1.45rem; font-weight: 820; line-height: 1; }
+td.num, .num b, .num strong { font-weight: 700; }
+
+/* Beschriftungen in normaler Schreibweise statt Großbuchstaben */
+th, .cal-wd, .desc-label, .week-label, .ag-kind, .menu-sep, .id-row small, .lane-no, .state-tile span, .sub-head,
+.next-kicker, .doc-nav-sep, .ev-kind { text-transform: none; letter-spacing: 0; }
+th { font-size: .82rem; font-weight: 650; color: var(--muted); }
+.ag-kind, .desc-label, .id-row small, .state-tile span, .lane-no { font-size: .82rem; font-weight: 600; }
+.next-kicker { font-size: .88rem; font-weight: 700; }
+.week-label, .sub-head { font-size: .9rem; font-weight: 700; color: var(--ink); }
+.menu-sep, .doc-nav-sep { font-size: .8rem; font-weight: 650; }
+.ev-kind { font-size: .78rem; font-weight: 700; }
+/* Tagestrenner in der Agenda: kleine Überschrift statt Etikett */
+.day-label { text-transform: none; letter-spacing: 0; font-stretch: 86%; font-weight: 760; font-size: 1rem; color: var(--ink); }
+.day-label.today { color: var(--green-2); }
+
+/* Kopfzeile: Grün mit goldener Markierung unter dem aktiven Reiter */
+.top { background: var(--green); box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .06); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top { background: #13261a; } }
+:root[data-theme="dark"] .top { background: #13261a; }
+.top-inner { min-height: 60px; }
+.brand { font-stretch: 84%; font-weight: 780; font-size: 1.08rem; letter-spacing: -.005em; min-width: 0; }
+.nav { gap: 2px; align-self: stretch; }
+.nav a { position: relative; display: flex; align-items: center; padding: 0 12px; border-radius: 0; font-weight: 600;
+  color: rgba(255, 255, 255, .78); }
+.nav a:hover { background: transparent; color: #fff; }
+.nav a.on { background: transparent; color: #fff; }
+.nav a.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px;
+  border-radius: 3px 3px 0 0; background: var(--gold); }
+.usermenu summary { background: rgba(255, 255, 255, .1); border-radius: 99px; transition: background .15s; }
+.usermenu summary:hover, .usermenu[open] summary { background: rgba(255, 255, 255, .18); }
+.usermenu .menu { border-radius: var(--radius); box-shadow: var(--lift); }
+.mi { border-radius: var(--r-ctl); }
+
+/* Flächen: Linie statt Schatten, Rundung nach Rang */
+.card, .stat, .kpi, .ag-item { box-shadow: var(--shadow); border-radius: var(--radius); }
+.ag-item.is-open { box-shadow: 0 0 0 1px var(--gold-soft); border-top-color: var(--gold-soft); border-right-color: var(--gold-soft); border-bottom-color: var(--gold-soft); }
+.ag-item { border-left-width: 5px; }
+.ag-item.past { box-shadow: none; }
+
+/* Bedienelemente */
+.btn { border-radius: var(--r-ctl); font-weight: 650; border-color: var(--line-2); transition: background .15s, border-color .15s; }
+.btn:hover { border-color: var(--green-2); background: var(--ok-soft); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--green); border-color: var(--green); color: #fff; }
+.btn.primary:hover { background: var(--green-2); border-color: var(--green-2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary:hover { color: #0f1511; } }
+:root[data-theme="dark"] .btn.primary:hover { color: #0f1511; }
+.btn.danger { border-color: var(--red); }
+.btn.danger:hover { background: var(--red-soft); }
+.seg, .ride-opt span, .choice span, .chip-f, .toggle { border-color: var(--line-2); }
+.seg { border-radius: var(--r-ctl); font-weight: 600; transition: background .15s, border-color .15s; }
+.seg:hover:not(:disabled) { border-color: var(--green-2); }
+.avail .seg.on, .seg.ja.on, .seg.vielleicht.on, .seg.nein.on { border-width: 2px; }
+input, select, textarea { background: var(--card); border-color: var(--field); border-radius: var(--r-ctl); }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--green-2); outline-offset: 1px; border-color: var(--green-2); }
+input[type=checkbox], input[type=radio] { accent-color: var(--green-2); }
+.pill { font-weight: 650; font-size: .78rem; padding: 2px 9px; }
+
+/* Meldungen mit Farbkante */
+.flash { border-left: 4px solid var(--green-2); border-radius: var(--r-ctl); }
+.flash.error { border-left-color: var(--red); }
+.flash.info { border-left-color: var(--gold); }
+
+/* Tabellen */
+th, td { border-bottom-color: var(--line); }
+tbody tr:hover td { background: color-mix(in srgb, var(--ok-soft) 45%, transparent); }
+
+/* Anmeldung: die Scheibe als einziges Bild */
+.login h1 { font-size: 2.2rem; }
+.target { width: 96px; height: 96px; }
+
+/* Events: Vorschlag hinzufügen */
+.add-opt { justify-self: start; border-style: dashed; }
+
+@media (max-width: 560px) {
+  h1 { font-size: 1.95rem; }
+  .brand { font-size: 1rem; overflow: hidden; }
+  .brand > :not(img) { overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) { .btn, .seg, .usermenu summary { transition: none; } .btn:active { transform: none; } }
+/* Links im Fließtext unterstrichen, damit sie nicht nur an der Farbe erkennbar sind */
+p a:not(.btn):not(.back), .muted a:not(.btn), .tip a { text-decoration: underline; text-underline-offset: 2px;
+  text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+p a:not(.btn):hover { text-decoration-color: currentColor; }
+.cal-day.out { opacity: 1; color: var(--muted); font-weight: 400; }
+/* Tablet: Platz für alle Reiter, Vereinsname nur als Logo */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .brand { font-size: 0; gap: 0; }
+  .nav a { padding: 0 9px; }
+}

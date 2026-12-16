@@ -7229,6 +7229,14 @@ def parse_event_form(f):
     return v, err
 
 
+SLOT_KEY_RE = re.compile(r"^([on])(\d{1,4})_date$")
+
+
+def slot_indices(form, prefix):
+    """Nummern der Terminvorschläge im Formular (beliebig viele, per „+“ ergänzt), in Reihenfolge."""
+    return sorted({int(m.group(2)) for k in form for m in [SLOT_KEY_RE.match(k)] if m and m.group(1) == prefix})[:500]
+
+
 def parse_slot(d, t, d2, t2):
     """Ein Termin (Beginn, optional Ende). -> (date, time, end_date, end_time) oder None/Fehlertext."""
     d, t, d2, t2 = (x.strip() for x in (d or "", t or "", d2 or "", t2 or ""))
@@ -7296,12 +7304,12 @@ def event_new():
         mode = request.form.get("mode", "fest")
         slots = []
         if mode == "abstimmung":
-            for i in range(12):
+            for n_, i in enumerate(slot_indices(request.form, "o"), 1):
                 s_ = parse_slot(request.form.get(f"o{i}_date"), request.form.get(f"o{i}_time"),
                                 request.form.get(f"o{i}_end_date"), request.form.get(f"o{i}_end_time"))
                 if isinstance(s_, str):
-                    err.append(f"Vorschlag {i + 1}: {s_}")
-                elif s_:
+                    err.append(f"Vorschlag {n_}: {s_}")
+                elif s_ and s_ not in slots:
                     slots.append(s_)
             if len(slots) < 2:
                 err.append("Für eine Abstimmung bitte mindestens zwei Terminvorschläge eintragen.")
@@ -7501,11 +7509,11 @@ def event_edit(eid):
                 err.append(slot if isinstance(slot, str) else "Bitte ein Datum eintragen.")
         new_opts = []
         if ev["status"] == "abstimmung":
-            for i in range(6):
+            for n_, i in enumerate(slot_indices(request.form, "n"), 1):
                 s_ = parse_slot(request.form.get(f"n{i}_date"), request.form.get(f"n{i}_time"),
                                 request.form.get(f"n{i}_end_date"), request.form.get(f"n{i}_end_time"))
                 if isinstance(s_, str):
-                    err.append(f"Neuer Vorschlag {i + 1}: {s_}")
+                    err.append(f"Neuer Vorschlag {n_}: {s_}")
                 elif s_:
                     new_opts.append(s_)
         if err:
