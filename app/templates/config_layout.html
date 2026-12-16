@@ -23,6 +23,9 @@
 <script>
 (function () {
   if (window.matchMedia('(max-width: 860px)').matches) { var s = document.getElementById('cfg-side'); if (s) s.removeAttribute('open'); }
+  // Aktiven Punkt in der Seitenleiste sichtbar machen (nur die Leiste scrollt, nicht die Seite)
+  var side = document.getElementById('cfg-side'), on = side && side.querySelector('a.on');
+  if (side && on && side.scrollHeight > side.clientHeight) side.scrollTop = Math.max(0, on.getBoundingClientRect().top - side.getBoundingClientRect().top - side.clientHeight / 2);
   // Caddy-Abschnitt auf der Wartungsseite gleich aufklappen
   function openHash() { var d = location.hash && document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
   window.addEventListener('hashchange', openHash); openHash();

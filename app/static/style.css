@@ -1450,3 +1450,14 @@ a.menu-head:hover { text-decoration: none; background: var(--ok-soft); }
 .cfg-layout .user-filter { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .cfg-layout .user-filter input[type=search] { grid-column: 1 / -1; }
 a.menu-head.on { background: var(--ok-soft); }
+/* Seitenleiste (Einstellungen, Handbuch) am PC: bleibt stehen, scrollt für sich, die Seite dahinter bleibt ruhig */
+@media (min-width: 861px) {
+  .doc-aside { top: 76px; max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); }
+  .cfg-layout .doc-aside { grid-template-rows: minmax(0, 1fr); }
+  .doc-side { min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    scrollbar-gutter: stable; }
+}
+/* Handy/Tablet hochkant: aufgeklappte Leiste nicht endlos lang, eigener Scrollbereich */
+@media (max-width: 860px) {
+  .cfg-layout .doc-side[open] nav { max-height: 60vh; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
+}
