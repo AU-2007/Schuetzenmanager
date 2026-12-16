@@ -46,9 +46,9 @@
       </div>
     </div>
     <div class="avail big">
-      <button name="status" value="ja" class="seg tr-ja {{ 'on' if mine == 'ja' }}" {{ 'disabled' if free == 0 and mine not in ('ja','spaeter') }}>Zusage</button>
-      <button name="status" value="spaeter" class="seg vielleicht {{ 'on' if mine == 'spaeter' }}" {{ 'disabled' if free == 0 and mine not in ('ja','spaeter') }}>Später</button>
-      <button name="status" value="nein" class="seg nein {{ 'on' if mine == 'nein' }}">Absage</button>
+      <button name="status" value="{{ 'offen' if mine == 'ja' else 'ja' }}" aria-pressed="{{ 'true' if mine == 'ja' else 'false' }}" class="seg tr-ja {{ 'on' if mine == 'ja' }}" {{ 'disabled' if free == 0 and mine not in ('ja','spaeter') }}>Zusage</button>
+      <button name="status" value="{{ 'offen' if mine == 'spaeter' else 'spaeter' }}" aria-pressed="{{ 'true' if mine == 'spaeter' else 'false' }}" class="seg vielleicht {{ 'on' if mine == 'spaeter' }}" {{ 'disabled' if free == 0 and mine not in ('ja','spaeter') }}>Später</button>
+      <button name="status" value="{{ 'offen' if mine == 'nein' else 'nein' }}" aria-pressed="{{ 'true' if mine == 'nein' else 'false' }}" class="seg nein {{ 'on' if mine == 'nein' }}">Absage</button>
     </div>
     <p class="muted small" style="margin:0">Den endgültigen Bereich teilt der Trainer zu.</p>
   </form>

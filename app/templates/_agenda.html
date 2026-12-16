@@ -28,7 +28,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="back" value="{{ back }}">
       {% for k, label in AVAIL.items() %}
-      <button name="status" value="{{ k }}" class="seg {{ k }} {{ 'on' if it.my_status == k }}">{{ label }}</button>
+      <button name="status" value="{{ 'offen' if it.my_status == k else k }}" class="seg {{ k }} {{ 'on' if it.my_status == k }}" aria-pressed="{{ 'true' if it.my_status == k else 'false' }}"{% if it.my_status == k %} title="Nochmal tippen: zurücknehmen"{% endif %}>{{ label }}</button>
       {% endfor %}
     </form>
     {% endif %}

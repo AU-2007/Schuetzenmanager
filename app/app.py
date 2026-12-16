@@ -4113,11 +4113,15 @@ def training_answer(slot_id, iso):
     status = request.form.get("status")
     back = request.form.get("back") or ""
     back = safe_next(back, url_for("training_detail", slot_id=slot_id, iso=d))
-    if status not in TR_STATUS:
+    if status not in TR_STATUS and status != "offen":
         abort(400)
     if d < date.today().isoformat() or d > (date.today() + timedelta(days=BOOK_DAYS_AHEAD)).isoformat() \
             or q("SELECT 1 FROM training_cancel WHERE slot_id=? AND date=?", (slot_id, d), one=True):
         flash("Für dieses Training ist keine Rückmeldung möglich.", "error")
+        return redirect(back)
+    if status == "offen":                       # nochmal auf die gewählte Antwort getippt: zurücknehmen
+        ex("DELETE FROM training_rsvp WHERE slot_id=? AND date=? AND user_id=?", (slot_id, d, u["id"]))
+        flash("Zurückgenommen, deine Rückmeldung ist wieder offen.", "ok")
         return redirect(back)
     total = s["lanes"] + (s["lanes2"] or 0)
     old = q("SELECT area FROM training_rsvp WHERE slot_id=? AND date=? AND user_id=?", (slot_id, d, u["id"]), one=True)
@@ -5140,18 +5144,40 @@ def admin_dashboard():
     maint = maintenance_status()
     warnings = server_warnings(server, maint)
     me_ = current_user()
-    setup = [
-        ("Vereinsname eintragen", bool(setting("club_name")), url_for("club")),
-        ("Eigenes Logo hochladen (freiwillig)", os.path.isfile(os.path.join(LOGO_DIR, "icon-512.png")), url_for("club") + "#logo"),
-        ("Zweiten Faktor für dein Konto einrichten", has_2fa(me_), url_for("security")),
-        ("Mitglieder anlegen", bool(q("SELECT 1 FROM users WHERE role<>'admin'", one=True)), url_for("users")),
-        ("Mannschaften mit Mannschaftsführer anlegen", stats["teams"] > 0 and not todo["no_leader"], url_for("teams")),
-        ("E-Mail-Versand einrichten (für Benachrichtigungen)", mail_ready(), url_for("club") + "#email"),
-        ("Erste Sicherung", bool(maint and maint.get("last_backup")), url_for("admin_maintenance")),
+    steps = [
+        ("name", "Vereinsname eintragen", bool(setting("club_name")), url_for("club")),
+        ("logo", "Eigenes Logo hochladen (freiwillig)", os.path.isfile(os.path.join(LOGO_DIR, "icon-512.png")), url_for("club") + "#logo"),
+        ("2fa", "Zweiten Faktor für dein Konto einrichten", has_2fa(me_), url_for("security")),
+        ("users", "Mitglieder anlegen", bool(q("SELECT 1 FROM users WHERE role<>'admin'", one=True)), url_for("users")),
+        ("teams", "Mannschaften mit Mannschaftsführer anlegen", stats["teams"] > 0 and not todo["no_leader"], url_for("teams")),
+        ("mail", "E-Mail-Versand einrichten (für Benachrichtigungen)", mail_ready(), url_for("club") + "#email"),
+        ("backup", "Erste Sicherung", bool(maint and maint.get("last_backup")), url_for("admin_maintenance")),
     ]
+    hidden = setup_hidden()
+    setup = [x for x in steps if x[0] not in hidden]
     return render_template("admin_home.html", online=online, logins=logins, stats=stats, errors=errors, maint=maint,
                            server=server, todo=todo, warnings=warnings,
-                           setup=setup if not all(d for _, d, _ in setup) else None)
+                           setup=setup if not all(x[2] for x in setup) else None,
+                           setup_hidden_n=len(hidden & {x[0] for x in steps}))
+
+
+def setup_hidden():
+    """Punkte der Einrichtungs-Liste, die ein Admin weggeklickt hat."""
+    return {k for k in setting("setup_hidden").split(",") if k}
+
+
+@app.route("/admin/einrichtung", methods=["POST"])
+@admin_required
+def admin_setup_hide():
+    key = request.form.get("key", "")
+    hidden = setup_hidden()
+    if request.form.get("action") == "show":
+        hidden = set()
+        flash("Alle Punkte der Einrichtung werden wieder angezeigt.", "ok")
+    elif re.fullmatch(r"[a-z0-9]{1,12}", key):
+        hidden.add(key)
+    set_setting("setup_hidden", ",".join(sorted(hidden)))
+    return redirect(url_for("index") + "#einrichtung")
 
 
 @app.route("/admin/backup")
@@ -5671,9 +5697,13 @@ def match_availability(mid):
     m = get_match(mid)
     u = current_user()
     status = request.form.get("status")
-    if not is_participant(m, u["id"]) or status not in AVAIL:
+    if not is_participant(m, u["id"]) or (status not in AVAIL and status != "offen"):
         abort(403)
     before = q("SELECT status FROM availability WHERE match_id=? AND user_id=?", (mid, u["id"]), one=True)
+    if status == "offen":                       # nochmal auf die gewählte Antwort getippt: zurücknehmen
+        ex("DELETE FROM availability WHERE match_id=? AND user_id=?", (mid, u["id"]))
+        flash("Zurückgenommen, deine Rückmeldung ist wieder offen.", "ok")
+        return redirect(safe_next(request.form.get("back"), url_for("match", mid=mid)))
     ex("""INSERT INTO availability (match_id, user_id, status, auto) VALUES (?,?,?,0)
           ON CONFLICT(match_id, user_id) DO UPDATE SET status=excluded.status, auto=0""", (mid, u["id"], status))
     if status == "nein" and (not before or before["status"] != "nein") and m["date"] >= date.today().isoformat() \
@@ -7411,15 +7441,21 @@ def event_vote(eid):
     ev = get_event(eid)
     if ev["status"] != "abstimmung" or u["id"] not in event_audience(ev):
         abort(403)
-    n = 0
+    n = dropped = 0
     for o in q("SELECT id FROM event_options WHERE event_id=?", (eid,)):
         a = request.form.get(f"v{o['id']}")
         if a in EVENT_ANSWERS:
             db().execute("INSERT OR REPLACE INTO event_votes(option_id, user_id, answer) VALUES(?,?,?)", (o["id"], u["id"], a))
             n += 1
+        else:                                   # abgewählt oder nie gewählt: keine Stimme
+            dropped += db().execute("DELETE FROM event_votes WHERE option_id=? AND user_id=?", (o["id"], u["id"])).rowcount
     db().commit()
-    flash("Danke, deine Abstimmung ist gespeichert." if n else "Bitte bei mindestens einem Termin etwas auswählen.",
-          "success" if n else "error")
+    if n:
+        flash("Danke, deine Abstimmung ist gespeichert.", "success")
+    elif dropped:
+        flash("Zurückgenommen, du hast jetzt bei keinem Termin abgestimmt.", "success")
+    else:
+        flash("Bitte bei mindestens einem Termin etwas auswählen.", "error")
     return redirect(event_url(eid))
 
 
@@ -7454,10 +7490,14 @@ def event_answer(eid):
     u = current_user()
     ev = get_event(eid)
     st = request.form.get("status")
-    if ev["status"] != "fest" or st not in EVENT_ANSWERS or u["id"] not in event_audience(ev):
+    if ev["status"] != "fest" or (st not in EVENT_ANSWERS and st != "offen") or u["id"] not in event_audience(ev):
         abort(403)
     if event_closed(ev) and not can_edit_event(ev):
         flash("Der Anmeldeschluss ist vorbei. Bitte beim Organisator melden.", "error")
+        return redirect(event_url(eid))
+    if st == "offen":                           # nochmal auf die gewählte Antwort getippt: zurücknehmen
+        ex("DELETE FROM event_rsvp WHERE event_id=? AND user_id=?", (eid, u["id"]))
+        flash("Zurückgenommen, deine Antwort ist wieder offen.", "success")
         return redirect(event_url(eid))
     guests = request.form.get("guests", "0").strip()
     guests = int(guests) if guests.isdigit() and ev["allow_guests"] else 0

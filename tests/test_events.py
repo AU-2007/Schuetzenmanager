@@ -108,7 +108,7 @@ check("auf deine Antwort" in anna.get("/").get_data(as_text=True) and 'id="event
 post(anna, f"/veranstaltung/{e4}/abstimmen", {f"v{opts[0]}": "ja", f"v{opts[1]}": "nein", f"v{opts[2]}": "vielleicht"})
 post(bert, f"/veranstaltung/{e4}/abstimmen", {f"v{opts[0]}": "ja", f"v{opts[1]}": "ja"})
 post(olaf, f"/veranstaltung/{e4}/abstimmen", {f"v{opts[0]}": "vielleicht", f"v{opts[1]}": "garbage"})
-check(post(anna, f"/veranstaltung/{e4}/abstimmen", {}, follow_redirects=True).get_data(as_text=True).count("mindestens einem") == 1, "empty vote rejected")
+check(post(tom, f"/veranstaltung/{e4}/abstimmen", {}, follow_redirects=True).get_data(as_text=True).count("mindestens einem") == 1, "empty vote rejected")
 b = lisa.get(f"/veranstaltung/{e4}").get_data(as_text=True)
 check("3 von 6 haben abgestimmt" in b and "passt am besten" in b and "Termin festlegen" in b, "poll summary")
 check(f'value="{opts[0]}" checked' in b, "best option preselected")

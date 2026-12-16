@@ -1414,3 +1414,13 @@ p a:not(.btn):hover { text-decoration-color: currentColor; }
   .brand { font-size: 0; gap: 0; }
   .nav a { padding: 0 9px; }
 }
+/* Einrichtungs-Liste: Zeile mit Link und Ausblenden-Knopf */
+.todo-row { flex-wrap: nowrap; padding: 0 6px 0 0; }
+.todo-row:hover { background: transparent; }
+.todo-link { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 14px; color: var(--ink); }
+.todo-link:hover { text-decoration: none; background: var(--ok-soft); }
+.todo-x { margin: 0; }
+.todo-x .x { font-size: 1.25rem; width: 40px; height: 40px; border-radius: var(--r-ctl); }
+.todo-x .x:hover { background: var(--red-soft); }
+.setup-show { margin: 6px 0 0; }
+.setup-show .linkbtn { margin: 0; }

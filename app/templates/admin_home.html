@@ -9,14 +9,26 @@
 
 {% if setup %}
 <section id="einrichtung">
-  <h2>Einrichtung <span class="muted small">{{ setup|selectattr(1)|list|length }} von {{ setup|length }} erledigt</span></h2>
+  <h2>Einrichtung <span class="muted small">{{ setup|selectattr(2)|list|length }} von {{ setup|length }} erledigt</span></h2>
   <div class="card todo-list">
-    {% for label, done, href in setup %}
-    <a class="todo-row" href="{{ href }}"><span class="pill {{ 'av-ja' if done else 'av-vielleicht' }}">{{ 'Erledigt' if done else 'Offen' }}</span>{{ label }}</a>
+    {% for key, label, done, href in setup %}
+    <div class="todo-row">
+      <a class="todo-link" href="{{ href }}"><span class="pill {{ 'av-ja' if done else 'av-vielleicht' }}">{{ 'Erledigt' if done else 'Offen' }}</span>{{ label }}</a>
+      <form method="post" action="{{ url_for('admin_setup_hide') }}" class="todo-x">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}">
+        <button class="x" aria-label="Ausblenden: {{ label }}" title="Ausblenden">×</button>
+      </form>
+    </div>
     {% endfor %}
   </div>
-  <p class="muted small">Die Liste verschwindet, sobald alles erledigt ist. Schritt für Schritt erklärt unter <a href="{{ url_for('help_app') }}#admin">Anleitungen</a>.</p>
+  <p class="muted small">Die Liste verschwindet, sobald alles erledigt oder ausgeblendet ist. Mit × blendest du einen Punkt aus, den du nicht brauchst. Schritt für Schritt erklärt unter <a href="{{ url_for('help_app') }}#admin">Anleitungen</a>.</p>
 </section>
+{% endif %}
+{% if setup_hidden_n %}
+<form method="post" action="{{ url_for('admin_setup_hide') }}" class="setup-show">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="linkbtn accent small" name="action" value="show">Ausgeblendete Einrichtungs-Punkte wieder zeigen ({{ setup_hidden_n }})</button>
+</form>
 {% endif %}
 
 {# ---------- Kennzahlen ---------- #}

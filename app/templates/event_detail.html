@@ -34,13 +34,24 @@
       <div class="vote-count small"><span class="ok-text">{{ o.ja }} ja</span> · {{ o.vl }} vielleicht · <span class="bad-text">{{ o.nein }} nein</span></div>
       <div class="avail vote-seg" role="radiogroup" aria-label="Antwort für {{ o|zeitraum }}">
         {% for key, label in (('ja', 'Kann'), ('vielleicht', 'Vielleicht'), ('nein', 'Kann nicht')) %}
-        <label class="seg {{ key }} {{ 'on' if mine_votes.get(o.id) == key }}"><input type="radio" name="v{{ o.id }}" value="{{ key }}" {{ 'checked' if mine_votes.get(o.id) == key }}>{{ label }}</label>
+        <label class="seg {{ key }}"><input type="radio" name="v{{ o.id }}" value="{{ key }}" {{ 'checked' if mine_votes.get(o.id) == key }}>{{ label }}</label>
         {% endfor %}
       </div>
     </fieldset>
     {% endfor %}
+    <p class="muted small" style="margin:0">Nochmal auf deine Wahl tippen nimmt sie zurück.</p>
     <button class="btn primary">Abstimmung speichern</button>
   </form>
+  <script>
+  document.querySelectorAll('.vote-seg input[type=radio]').forEach(function (r) {
+    r.dataset.was = r.checked ? '1' : '';
+    r.addEventListener('click', function () {
+      var group = document.querySelectorAll('input[name="' + r.name + '"]');
+      if (r.dataset.was) { r.checked = false; }
+      group.forEach(function (x) { x.dataset.was = x.checked ? '1' : ''; });
+    });
+  });
+  </script>
   {% else %}
   <div class="card">{% for o in opts %}<div>{{ o|zeitraum }} – {{ o.ja }} ja, {{ o.vl }} vielleicht</div>{% endfor %}</div>
   {% endif %}
@@ -100,9 +111,9 @@
         <label>Kommentar <span class="muted small">(optional, z. B. „bringe Salat mit“)</span><input name="comment" maxlength="300" value="{{ mine.comment if mine else '' }}"></label>
       </div>
       <div class="avail big">
-        <button name="status" value="ja" class="seg ja {{ 'on' if mine and mine.status == 'ja' }}" {{ 'disabled' if full and not (mine and mine.status == 'ja') }}>Zusage</button>
-        <button name="status" value="vielleicht" class="seg vielleicht {{ 'on' if mine and mine.status == 'vielleicht' }}">Vielleicht</button>
-        <button name="status" value="nein" class="seg nein {{ 'on' if mine and mine.status == 'nein' }}">Absage</button>
+        <button name="status" value="{{ 'offen' if mine and mine.status == 'ja' else 'ja' }}" aria-pressed="{{ 'true' if mine and mine.status == 'ja' else 'false' }}" class="seg ja {{ 'on' if mine and mine.status == 'ja' }}" {{ 'disabled' if full and not (mine and mine.status == 'ja') }}>Zusage</button>
+        <button name="status" value="{{ 'offen' if mine and mine.status == 'vielleicht' else 'vielleicht' }}" aria-pressed="{{ 'true' if mine and mine.status == 'vielleicht' else 'false' }}" class="seg vielleicht {{ 'on' if mine and mine.status == 'vielleicht' }}">Vielleicht</button>
+        <button name="status" value="{{ 'offen' if mine and mine.status == 'nein' else 'nein' }}" aria-pressed="{{ 'true' if mine and mine.status == 'nein' else 'false' }}" class="seg nein {{ 'on' if mine and mine.status == 'nein' }}">Absage</button>
       </div>
     </form>
     {% endif %}

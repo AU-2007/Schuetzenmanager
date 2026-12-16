@@ -87,4 +87,23 @@ check(A.spielstand(1, 750, None) == "750 : –" and A.spielstand(0, 750.5, 700) 
 # Checkliste
 b = adm.get("/").get_data(as_text=True)
 check('id="einrichtung"' in b and "E-Mail-Versand einrichten" in b and "Erledigt" in b, "checklist shown")
+check('aria-label="Ausblenden: E-Mail-Versand einrichten' in b, "dismiss button")
+def hidden_():
+    with A.app.app_context():
+        return A.setting("setup_hidden")
+def apost(data):
+    with adm.session_transaction() as s_: s_["csrf"] = "t"
+    return adm.post("/admin/einrichtung", data=dict(data, csrf="t"))
+check(apost({"key": "mail"}).headers["Location"].endswith("/#einrichtung"), "dismiss redirects back")
+b = adm.get("/").get_data(as_text=True)
+check("E-Mail-Versand einrichten" not in b and "wieder zeigen (1)" in b, "item hidden, restore link")
+check(apost({"key": "x\"><script>"}).status_code == 302 and "<script>" not in hidden_(), "junk key ignored")
+for k in ("name", "logo", "2fa", "users", "teams", "backup"):
+    apost({"key": k})
+b = adm.get("/").get_data(as_text=True)
+check('id="einrichtung"' not in b and "wieder zeigen (7)" in b, "all hidden: list gone")
+with anna.session_transaction() as s_: s_["csrf"] = "t"
+check(anna.post("/admin/einrichtung", data={"key": "mail", "csrf": "t"}).status_code in (302, 403) and hidden_().count(",") == 6, "non-admin cannot change")
+apost({"action": "show"})
+check('id="einrichtung"' in adm.get("/").get_data(as_text=True) and not hidden_(), "restore all")
 print("AUSWERTUNG OK", ok)

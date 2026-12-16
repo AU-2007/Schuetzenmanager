@@ -25,7 +25,7 @@
   <form method="post" action="{{ url_for('match_availability', mid=m.id) }}" class="avail big">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for k, label in AVAIL.items() %}
-    <button name="status" value="{{ k }}" class="seg {{ k }} {{ 'on' if my_status == k }}">{{ label }}</button>
+    <button name="status" value="{{ 'offen' if my_status == k else k }}" class="seg {{ k }} {{ 'on' if my_status == k }}" aria-pressed="{{ 'true' if my_status == k else 'false' }}"{% if my_status == k %} title="Nochmal tippen: zurücknehmen"{% endif %}>{{ label }}</button>
     {% endfor %}
   </form>
   {% if my_status == 'ja' %}
