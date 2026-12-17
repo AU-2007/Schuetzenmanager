@@ -5,8 +5,8 @@
   <span class="ev-kind k-sonstiges">Probetraining</span>
   <b class="ev-title">{{ r.name }}</b>
   <span class="muted small">
-    {% if r.status == 'zugesagt' or r.status == 'erledigt' %}{{ r.conf_date|datum if r.conf_date else '' }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}{% if r.conf_title %} · {{ r.conf_title }}{% endif %}
-    {% elif r.wish_date %}Wunsch: {{ r.wish_date|datum }}{% if r.slot_start %}, {{ r.slot_start }} Uhr{% endif %}{% if r.slot_title %} · {{ r.slot_title }}{% endif %}
+    {% if r.status == 'zugesagt' or r.status == 'erledigt' %}{{ r.conf_date|datum if r.conf_date else '' }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}
+    {% elif r.wish_date %}Wunsch: {{ r.wish_date|datum }}
     {% elif r.wish_text %}Wunsch: {{ r.wish_text }}{% else %}Termin offen{% endif %}
   </span>
   <span class="ev-pills">
@@ -24,7 +24,7 @@
   <h1>Probetraining</h1>
   {% if me.role == 'admin' %}<a class="btn" href="{{ url_for('cfg_page', bereich='webseite') }}">Formular einstellen</a>{% endif %}
 </div>
-<p class="muted">Anfragen von der Vereinswebseite. Öffnen, zusagen oder absagen: Die Person bekommt die Antwort per E-Mail.{% if not cfg.on %} <b>Das Formular auf der Webseite ist gerade ausgeschaltet.</b>{% endif %}</p>
+<p class="muted">Anfragen von der Vereinswebseite für das Probetraining ({{ WEEKDAYS[cfg.weekday] }}s, {{ cfg.time }} Uhr). Öffnen, zusagen oder absagen: Die Person bekommt die Antwort per E-Mail oder wird angerufen.{% if not cfg.on %} <b>Das Formular auf der Webseite ist gerade ausgeschaltet.</b>{% endif %}</p>
 
 <h2>Neu{% if new %} ({{ new|length }}){% endif %}</h2>
 {% if new %}<div class="ev-list">{% for r in new %}{{ tcard(r) }}{% endfor %}</div>

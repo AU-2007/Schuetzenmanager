@@ -14,7 +14,7 @@
 
 {% if trial_guests %}
 <div class="card" style="margin-bottom:12px"><b>Probetraining:</b>
-  {% for g in trial_guests %}<a href="{{ url_for('trial_detail', rid=g.id) }}">{{ g.name }}</a>{% if g.discipline %} <span class="muted small">({{ g.discipline }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+  {% for g in trial_guests %}<a href="{{ url_for('trial_detail', rid=g.id) }}">{{ g.name }}</a> <span class="muted small">({{ g.conf_time }} Uhr{% if g.discipline %}, {{ g.discipline }}{% endif %})</span>{{ ', ' if not loop.last }}{% endfor %}
 </div>
 {% endif %}
 

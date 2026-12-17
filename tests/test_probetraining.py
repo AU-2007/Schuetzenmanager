@@ -39,10 +39,14 @@ check(sh.get("/admin/konfiguration/webseite").status_code == 403 and trc.get("/a
 r = adm.post("/admin/konfiguration/webseite", data={"csrf": "t", "action": "key"})
 key = re.search(r'value="([A-Za-z0-9_-]{40,})" readonly', txt(r)).group(1)
 check(r.headers.get("Cache-Control") == "no-store" and key not in txt(adm.get("/admin/konfiguration/webseite")), "key shown once")
-r = adm.post("/admin/konfiguration/webseite", data={"csrf": "t", "action": "save", "on": "1", "keep": "90", "days": "21",
+wed = [date.today() + timedelta(days=i) for i in range(1, 29) if (date.today() + timedelta(days=i)).weekday() == 2]
+r = adm.post("/admin/konfiguration/webseite", data={"csrf": "t", "action": "save", "on": "1", "keep": "90", "days": "28",
+                                                   "weekday": "2", "time": "17:00", "blocked": f"{wed[1].isoformat()}\n2001-01-01 kaputt",
                                                    "disciplines": "Luftgewehr\nBogen\n", "address": "Am Stotz 5, Musterdorf"}, follow_redirects=True)
 check("Gespeichert" in txt(r), "saved")
 check("14 bis 365" in txt(adm.post("/admin/konfiguration/webseite", data={"csrf": "t", "action": "save", "keep": "3", "days": "21"}, follow_redirects=True)), "keep range")
+check("Wochentag und Uhrzeit" in txt(adm.post("/admin/konfiguration/webseite", data={"csrf": "t", "action": "save", "keep": "90", "days": "21", "weekday": "9", "time": "25:00"}, follow_redirects=True)), "weekday/time check")
+check(db.execute("SELECT value FROM settings WHERE key='trial_blocked'").fetchone()[0] == wed[1].isoformat(), "blocked: past and junk dropped")
 H = {"Authorization": "Bearer " + key}
 for bad in ({}, {"Authorization": "Bearer " + "x" * 40}, {"Authorization": key}):
     check(anon.get("/api/probetraining/termine", headers=bad).status_code == 401, "bad key")
@@ -51,32 +55,34 @@ for bad in ({}, {"Authorization": "Bearer " + "x" * 40}, {"Authorization": key})
 d = anon.get("/api/probetraining/termine", headers=H).get_json()
 check(d["disziplinen"] == ["Luftgewehr", "Bogen"] and d["verein"] == "SV Musterdorf" and "jugend" in d["altersgruppen"], "meta")
 ids = [t["id"] for t in d["termine"]]
-check(len(ids) == 20 and f"{slots[tomorrow.weekday()]}:{tomorrow.isoformat()}" not in ids, "21 days, cancelled left out")
-check(all(t["date"] > date.today().isoformat() for t in d["termine"]) and d["termine"][0]["weekday"] in A.WEEKDAYS, "future only")
+check(ids == [x.isoformat() for x in wed if x != wed[1]], "only Wednesdays, blocked left out: %s" % ids)
+check(all(t["start"] == "17:00" and t["weekday"] == "Mittwoch" for t in d["termine"]) and d["uhrzeit"] == "17:00", "fixed time")
 check(db.execute("SELECT value FROM settings WHERE key='trial_seen'").fetchone()[0][:10] == date.today().isoformat(), "seen stored")
 
 # ---- Anfrage anlegen
-term = d["termine"][2]
+term = d["termine"][1]
 good = {"name": "Max Mustermann", "email": "Max@Example.com", "telefon": "0171 1234567", "altersgruppe": "erwachsen",
         "disziplin": "Bogen", "termin": term["id"], "wunsch": "lieber abends", "nachricht": "Ich war früher im Verein.\nLG",
         "einwilligung": True, "besucher_ip": "203.0.113.7"}
-r = anon.post("/api/probetraining", json=dict(good, einwilligung=False, email="kaputt", disziplin="Panzer", termin="1:2000-01-01", telefon="<b>"), headers=H)
+r = anon.post("/api/probetraining", json=dict(good, einwilligung=False, email="kaputt", disziplin="Panzer", termin=wed[1].isoformat(), telefon="<b>"), headers=H)
 f = r.get_json()["fields"]
 check(r.status_code == 422 and set(f) == {"einwilligung", "email", "disziplin", "termin", "telefon"}, "validation: %s" % f)
+f = anon.post("/api/probetraining", json=dict(good, telefon="", termin=""), headers=H).get_json()["fields"]
+check(set(f) == {"telefon", "termin"}, "phone and date required: %s" % f)
 check(anon.post("/api/probetraining", data="nojson", headers=H).status_code == 400, "no json")
 r = anon.post("/api/probetraining", json=good, headers=H)
 rid = r.get_json()["id"]
 check(r.status_code == 201, "created")
 row = db.execute("SELECT name, email, status, slot_id, wish_date, ip_hash, consent_at FROM trial_requests WHERE id=?", (rid,)).fetchone()
-check(row[:5] == ("Max Mustermann", "max@example.com", "neu", term["slot_id"], term["date"]) and row[5] and "203.0" not in row[5] and row[6], "stored: %s" % (row,))
+check(row[:5] == ("Max Mustermann", "max@example.com", "neu", None, term["date"]) and row[5] and "203.0" not in row[5] and row[6], "stored: %s" % (row,))
 check(pushes and tr in pushes[-1][0] and "Max Mustermann" in pushes[-1][2] and pushes[-1][3] == f"/probetraining/{rid}", "staff notified")
 check(not any(u for u in pushes[-1][0] if db.execute("SELECT role FROM users WHERE id=?", (u,)).fetchone()[0] == "shooter"), "shooters not notified")
 # Spam-Bremse
 for i in range(2):
-    anon.post("/api/probetraining", json=dict(good, name=f"Wdh {i}", termin=""), headers=H)
-r = anon.post("/api/probetraining", json=dict(good, name="Zu viel", termin=""), headers=H)
+    anon.post("/api/probetraining", json=dict(good, name=f"Wdh {i}", email="" if i == 0 else good["email"]), headers=H)
+r = anon.post("/api/probetraining", json=dict(good, name="Zu viel"), headers=H)
 check(r.status_code == 429, "rate limit per visitor")
-check(anon.post("/api/probetraining", json=dict(good, name="Andere IP", besucher_ip="198.51.100.2", termin=""), headers=H).status_code == 201, "other visitor ok")
+check(anon.post("/api/probetraining", json=dict(good, name="Andere IP", besucher_ip="198.51.100.2"), headers=H).status_code == 201, "other visitor ok")
 # CSRF gilt nicht, Sitzung allein reicht nicht
 check(adm.post("/api/probetraining", json=good).status_code == 401, "session is no key")
 
@@ -88,16 +94,17 @@ check("Max Mustermann" in b and "Neu (4)" in b, "list for trainer")
 check("menu-count" in txt(trc.get("/")) and "neue Anfragen" in txt(trc.get("/")), "badge and home hint")
 check("menu-count" not in txt(sh.get("/")) and "Probetraining" not in txt(sh.get("/")), "nothing for shooters")
 b = txt(trc.get(f"/probetraining/{rid}"))
-check("mailto:max@example.com" in b and 'href="tel:01711234567"' in b and "Ich war früher im Verein." in b and "– Wunsch" in b, "detail")
+check("mailto:max@example.com" in b and 'href="tel:01711234567"' in b and "Ich war früher im Verein." in b and "(von Max gewählt)" in b, "detail")
+check('name="uhrzeit" value="17:00"' in b and 'name="datum"' not in b, "only time editable")
 check("Am Stotz 5, Musterdorf" in b and "Hallo Max" in b, "answer draft with address")
 
 # ---- Zusage mit Mail (Versand eingerichtet)
 db.execute("INSERT INTO settings(key, value) VALUES('mail_sender', 'verein@example.com') ON CONFLICT(key) DO UPDATE SET value=excluded.value"); db.commit()
 A.mail_ready = lambda: True
-other = d["termine"][5]
-r = trc.post(f"/probetraining/{rid}", data={"csrf": "t", "action": "zusage", "termin": other["id"], "answer": "Hallo Max,\nkomm vorbei.", "mail": "1"}, follow_redirects=True)
-row = db.execute("SELECT status, conf_slot_id, conf_date, conf_time, mailed, decided_by FROM trial_requests WHERE id=?", (rid,)).fetchone()
-check(row == ("zugesagt", other["slot_id"], other["date"], "18:00", 1, tr), "accepted: %s" % (row,))
+r = trc.post(f"/probetraining/{rid}", data={"csrf": "t", "action": "zusage", "uhrzeit": "18:00", "datum": "2030-01-01", "answer": "Hallo Max,\nkomm vorbei.", "mail": "1"}, follow_redirects=True)
+row = db.execute("SELECT status, conf_date, conf_time, mailed, decided_by FROM trial_requests WHERE id=?", (rid,)).fetchone()
+check(row == ("zugesagt", term["date"], "18:00", 1, tr), "accepted, date fixed, time changed: %s" % (row,))
+other = {"slot_id": slots[date.fromisoformat(term["date"]).weekday()], "date": term["date"]}
 check(mails and mails[-1][0] == "max@example.com" and "Dein Probetraining" in mails[-1][1] and "komm vorbei" in mails[-1][2], "mail sent")
 check("Die Antwort ging per E-Mail" in txt(r), "flash")
 # Trainingsseite zeigt den Gast
@@ -107,11 +114,14 @@ b = txt(trc.get("/probetraining"))
 check("Kommende Probetrainings" in b and "Neu (3)" in b, "moved to coming")
 # Freier Termin, fehlerhafte Eingaben
 rid2 = db.execute("SELECT id FROM trial_requests WHERE name='Wdh 0'").fetchone()[0]
-r = trc.post(f"/probetraining/{rid2}", data={"csrf": "t", "action": "zusage", "termin": "", "datum": "2026-13-01", "uhrzeit": "x", "answer": "a"}, follow_redirects=True)
-check("Datum und Uhrzeit" in txt(r) and db.execute("SELECT status FROM trial_requests WHERE id=?", (rid2,)).fetchone()[0] == "neu", "bad custom date")
+b = txt(trc.get(f"/probetraining/{rid2}"))
+check("keine E-Mail" in b and "anrufen" in b and 'name="mail"' not in b, "no email: call hint")
+r = trc.post(f"/probetraining/{rid2}", data={"csrf": "t", "action": "zusage", "uhrzeit": "x", "answer": "a"}, follow_redirects=True)
+check("Uhrzeit wie 17:00" in txt(r) and db.execute("SELECT status FROM trial_requests WHERE id=?", (rid2,)).fetchone()[0] == "neu", "bad time")
 check("Bitte einen Text" in txt(trc.post(f"/probetraining/{rid2}", data={"csrf": "t", "action": "absage", "answer": " "}, follow_redirects=True)), "empty answer")
-trc.post(f"/probetraining/{rid2}", data={"csrf": "t", "action": "zusage", "termin": "", "datum": (date.today() + timedelta(days=40)).isoformat(), "uhrzeit": "10:30", "answer": "ok"})
-check(db.execute("SELECT status, conf_time, mailed FROM trial_requests WHERE id=?", (rid2,)).fetchone() == ("zugesagt", "10:30", 0), "custom date, no mail")
+n_mail = len(mails)
+trc.post(f"/probetraining/{rid2}", data={"csrf": "t", "action": "zusage", "uhrzeit": "17:30", "answer": "ok", "mail": "1"})
+check(db.execute("SELECT status, conf_time, mailed FROM trial_requests WHERE id=?", (rid2,)).fetchone() == ("zugesagt", "17:30", 0) and len(mails) == n_mail, "no email -> no mail")
 # Absage ohne eingerichteten Versand
 A.mail_ready = lambda: False
 rid3 = db.execute("SELECT id FROM trial_requests WHERE name='Wdh 1'").fetchone()[0]
@@ -133,7 +143,7 @@ check("notify_probe" in txt(trc.get("/profil/benachrichtigungen")) and "notify_p
 trc.post("/push/einstellungen", data={"csrf": "t", "notify_remind": "push", "notify_lineup": "push", "notify_absage": "push", "notify_event": "push", "notify_probe": "aus"})
 check(db.execute("SELECT notify_probe FROM users WHERE id=?", (tr,)).fetchone()[0] == "aus", "notify_probe saved")
 n = len(pushes)
-anon.post("/api/probetraining", json=dict(good, name="Leise", besucher_ip="192.0.2.9", termin=""), headers=H)
+anon.post("/api/probetraining", json=dict(good, name="Leise", besucher_ip="192.0.2.9"), headers=H)
 check(len(pushes) == n or tr not in pushes[-1][0], "trainer opted out")
 
 # ---- Löschfrist

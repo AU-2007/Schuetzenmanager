@@ -11,11 +11,11 @@
 <div class="trial">
 <section class="card stack">
   <h2 style="margin:0">Kontakt</h2>
-  <p style="margin:0"><a href="mailto:{{ r.email }}">{{ r.email }}</a>{% if r.phone %} · <a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a>{% endif %}</p>
+  <p style="margin:0">{% if r.phone %}<a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a>{% endif %}{% if r.phone and r.email %} · {% endif %}{% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% else %}<span class="muted">keine E-Mail</span>{% endif %}</p>
   <dl class="kv">
     {% if r.age_group %}<dt>Alter</dt><dd>{{ AGE[r.age_group] }}</dd>{% endif %}
     {% if r.discipline %}<dt>Disziplin</dt><dd>{{ r.discipline }}</dd>{% endif %}
-    <dt>Wunschtermin</dt><dd>{% if r.wish_date %}{{ r.wish_date|datum }}{% if wish_slot %}, {{ wish_slot.start }} Uhr · {{ wish_slot.title }}{% endif %}{% else %}keiner gewählt{% endif %}{% if r.wish_text %}<br><span class="muted">„{{ r.wish_text }}“</span>{% endif %}</dd>
+    <dt>Wunschtermin</dt><dd>{% if r.wish_date %}{{ r.wish_date|datum }}{% else %}keiner gewählt{% endif %}{% if r.wish_text %}<br><span class="muted">„{{ r.wish_text }}“</span>{% endif %}</dd>
     {% if r.message %}<dt>Nachricht</dt><dd style="white-space:pre-line">{{ r.message }}</dd>{% endif %}
   </dl>
 </section>
@@ -23,8 +23,8 @@
 {% if r.status in ('zugesagt', 'abgesagt', 'erledigt') %}
 <section class="card stack">
   <h2 style="margin:0">{{ 'Zugesagt' if r.status != 'abgesagt' else 'Abgesagt' }}</h2>
-  {% if r.conf_date %}<p style="margin:0"><b>{{ r.conf_date|datum }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}</b>{% if conf_slot %} · {{ conf_slot.title }}{% endif %}</p>{% endif %}
-  <p class="muted small" style="margin:0">{{ 'Antwort per E-Mail verschickt.' if r.mailed else 'Antwort nicht per E-Mail verschickt (selbst Bescheid geben).' }}</p>
+  {% if r.conf_date %}<p style="margin:0"><b>{{ r.conf_date|datum }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}</b></p>{% endif %}
+  <p class="muted small" style="margin:0">{% if r.mailed %}Antwort per E-Mail verschickt.{% else %}Antwort nicht per E-Mail verschickt: bitte {% if r.phone %}unter <a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a> anrufen{% else %}selbst Bescheid geben{% endif %}.{% endif %}</p>
   <details><summary>Text der Antwort</summary><pre class="report" style="white-space:pre-wrap">{{ r.answer }}</pre></details>
   <div class="row-actions">
     {% if r.status == 'zugesagt' %}
@@ -39,19 +39,22 @@
 {% if r.status == 'neu' %}
 <section class="card stack">
   <h2 style="margin:0">Zusagen</h2>
-  <form method="post" class="stack" id="yes">
+  <form method="post" class="stack">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>Termin
-      <select name="termin" id="trial-pick">
-        {% for t in dates %}<option value="{{ t.id }}" data-date="{{ t.date|datum }}" data-time="{{ t.start }}" data-title="{{ t.title }}" {{ 'selected' if t.id == default_pick }}>{{ t.date|datum }}, {{ t.start }}{% if t.end %}–{{ t.end }}{% endif %} · {{ t.title }}{% if t.groups %} ({{ t.groups|join(', ') }}){% endif %}{% if wish and t.id == wish.id %} – Wunsch{% endif %}</option>{% endfor %}
-        <option value="">Anderer Termin …</option>
-      </select></label>
-    <div class="row2" id="trial-other" {{ 'hidden' if dates }}>
-      <label>Datum<input type="date" name="datum"></label>
-      <label>Uhrzeit<input type="time" name="uhrzeit"></label>
+    <div class="row2">
+      {% if r.wish_date %}
+      <div><div class="field-label">Tag</div><p style="margin:.35rem 0 0"><b>{{ r.wish_date|datum }}</b> <span class="muted small">(von {{ r.name.split()[0] }} gewählt)</span></p></div>
+      {% else %}
+      <label>Tag<input type="date" name="datum" required></label>
+      {% endif %}
+      <label>Uhrzeit<input type="time" name="uhrzeit" value="{{ cfg.time }}" required id="trial-time"></label>
     </div>
     <label>Antwort an {{ r.name.split()[0] }}<textarea name="answer" rows="11" id="trial-yes">{{ text_yes }}</textarea></label>
+    {% if r.email %}
     <label class="check"><input type="checkbox" name="mail" value="1" {{ 'checked' if mail_ok }} {{ 'disabled' if not mail_ok }}> Per E-Mail an {{ r.email }} schicken{% if not mail_ok %} <span class="muted small">(E-Mail-Versand ist nicht eingerichtet)</span>{% endif %}</label>
+    {% else %}
+    <p class="flash info" style="margin:0">Keine E-Mail-Adresse angegeben: Bitte unter <a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a> anrufen und die Zusage mitteilen.</p>
+    {% endif %}
     <div><button class="btn primary" name="action" value="zusage">Zusagen</button></div>
   </form>
 </section>
@@ -61,7 +64,7 @@
   <form method="post" class="stack" style="margin-top:10px">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Antwort<textarea name="answer" rows="7">{{ text_no }}</textarea></label>
-    <label class="check"><input type="checkbox" name="mail" value="1" {{ 'checked' if mail_ok }} {{ 'disabled' if not mail_ok }}> Per E-Mail schicken</label>
+    {% if r.email %}<label class="check"><input type="checkbox" name="mail" value="1" {{ 'checked' if mail_ok }} {{ 'disabled' if not mail_ok }}> Per E-Mail schicken</label>{% else %}<p class="muted small" style="margin:0">Keine E-Mail-Adresse: bitte anrufen.</p>{% endif %}
     <div><button class="btn danger" name="action" value="absage">Absagen</button></div>
   </form>
 </details>
@@ -84,19 +87,13 @@
 
 <script>
 (function () {
-  var pick = document.getElementById('trial-pick'), other = document.getElementById('trial-other'), txt = document.getElementById('trial-yes');
-  if (!pick) return;
-  var last = pick.options[pick.selectedIndex];
-  pick.addEventListener('change', function () {
-    var o = pick.options[pick.selectedIndex];
-    other.hidden = !!o.value;
-    // Datum im Text mitziehen, solange niemand die Zeile geändert hat
-    if (o.value && last && last.value) {
-      var a = last.dataset.date + ', ' + last.dataset.time + ' Uhr – ' + last.dataset.title;
-      var b = o.dataset.date + ', ' + o.dataset.time + ' Uhr – ' + o.dataset.title;
-      if (txt.value.indexOf(a) >= 0) txt.value = txt.value.replace(a, b);
-    }
-    if (o.value) last = o;
+  // Uhrzeit im Antworttext mitziehen, solange die Zeile noch so dasteht
+  var t = document.getElementById('trial-time'), txt = document.getElementById('trial-yes');
+  if (!t || !txt) return;
+  var last = t.value;
+  t.addEventListener('change', function () {
+    if (t.value && last && txt.value.indexOf(', ' + last + ' Uhr') >= 0) txt.value = txt.value.replace(', ' + last + ' Uhr', ', ' + t.value + ' Uhr');
+    if (t.value) last = t.value;
   });
 })();
 </script>

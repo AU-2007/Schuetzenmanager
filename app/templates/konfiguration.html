@@ -112,10 +112,15 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="action" value="save">
   <label class="check"><input type="checkbox" name="on" value="1" {{ 'checked' if trial.on }}> Anfragen von der Webseite annehmen</label>
+  <div class="row2">
+    <label>Probetraining immer am<select name="weekday">{% for d in WEEKDAYS %}<option value="{{ loop.index0 }}" {{ 'selected' if trial.weekday == loop.index0 }}>{{ d }}</option>{% endfor %}</select></label>
+    <label>Uhrzeit<input type="time" name="time" value="{{ trial.time }}" required></label>
+  </div>
+  <label>Gesperrte Tage <span class="muted small">(z. B. Feiertage oder Vereinsfest; je Zeile ein Datum wie 2026-12-23)</span><textarea name="blocked" rows="3" placeholder="2026-12-23&#10;2026-12-30">{{ trial.blocked|join('\n') }}</textarea></label>
   <label>Disziplinen im Formular <span class="muted small">(eine pro Zeile)</span><textarea name="disciplines" rows="5">{{ trial.disciplines|join('\n') }}</textarea></label>
   <label>Adresse für die Zusage-Mail <span class="muted small">(z. B. Straße, Ort; leer = keine)</span><input name="address" value="{{ trial.address }}" maxlength="160"></label>
   <div class="row2">
-    <label>Trainingstermine im Voraus zeigen <span class="muted small">(7–60 Tage)</span><input type="number" name="days" value="{{ trial.days }}" min="7" max="60" class="cfg-num" required></label>
+    <label>Termine im Voraus anbieten <span class="muted small">(7–90 Tage)</span><input type="number" name="days" value="{{ trial.days }}" min="7" max="90" class="cfg-num" required></label>
     <label>Anfragen löschen nach <span class="muted small">(14–365 Tage nach dem Termin)</span><input type="number" name="keep" value="{{ trial.keep }}" min="14" max="365" class="cfg-num" required></label>
   </div>
   <div><button class="btn primary">Speichern</button></div>

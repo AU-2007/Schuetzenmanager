@@ -5174,9 +5174,18 @@ def cfg_page(bereich):
                 if not keep.isdigit() or not 14 <= int(keep) <= 365:
                     flash("Löschen nach: bitte eine Zahl von 14 bis 365 Tagen.", "error")
                     return redirect(url_for("cfg_page", bereich=bereich))
-                if not days.isdigit() or not 7 <= int(days) <= 60:
-                    flash("Termine im Voraus: bitte eine Zahl von 7 bis 60 Tagen.", "error")
+                if not days.isdigit() or not 7 <= int(days) <= 90:
+                    flash("Termine im Voraus: bitte eine Zahl von 7 bis 90 Tagen.", "error")
                     return redirect(url_for("cfg_page", bereich=bereich))
+                wd, tm = request.form.get("weekday", ""), request.form.get("time", "").strip()
+                if not (wd.isdigit() and int(wd) < 7) or not TIME_RE.match(tm):
+                    flash("Bitte Wochentag und Uhrzeit (z. B. 17:00) für das Probetraining angeben.", "error")
+                    return redirect(url_for("cfg_page", bereich=bereich))
+                blocked = sorted({d for d in (parse_date(x) for x in re.split(r"[\s,;]+", request.form.get("blocked", "")))
+                                  if d and d >= date.today().isoformat()})
+                set_setting("trial_weekday", wd)
+                set_setting("trial_time", tm)
+                set_setting("trial_blocked", " ".join(blocked[:100]))
                 discs = [l.strip()[:60] for l in request.form.get("disciplines", "").splitlines() if l.strip()][:20]
                 set_setting("trial_on", "1" if request.form.get("on") else "0")
                 set_setting("trial_keep_days", str(int(keep)))
@@ -5211,6 +5220,7 @@ def render_cfg(bereich, new_key=None):
     trial_counts = {k: q("SELECT COUNT(*) n FROM trial_requests WHERE status=?", (k,), one=True)["n"] for k in TRIAL_STATUS} \
         if bereich == "webseite" else {}
     resp = render_template("konfiguration.html", bereich=bereich, new_key=new_key, disag=disag, previews=previews,
+                           WEEKDAYS=WEEKDAYS,
                            trial=trial, trial_counts=trial_counts, public_base=(setting("public_url") or request.host_url).rstrip("/"), SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
                            def_theme=setting("default_theme") or "auto", def_accent=setting("default_accent") or "gruen",
                            NUMS=CFG_NUMS, nums={k: cfg_int(k) for k in CFG_NUMS},
@@ -6388,11 +6398,16 @@ TRIAL_LIMITS = {"per_ip_hour": 3, "per_day": 40}
 
 def trial_cfg():
     lines = [l.strip()[:60] for l in (setting("trial_disciplines") or TRIAL_DISCIPLINES_DEFAULT).splitlines() if l.strip()]
+    wd = setting("trial_weekday", "2")
+    tm = setting("trial_time", "17:00")
+    blocked = sorted({d for d in (parse_date(x.strip()) for x in setting("trial_blocked").split()) if d})
     return {"on": setting("trial_on") == "1", "has_key": bool(setting("trial_key_hash")),
             "seen": setting("trial_seen"), "disciplines": lines[:20],
             "keep": min(365, max(14, doc_int(setting("trial_keep_days", "90"), 90))),
-            "days": min(60, max(7, doc_int(setting("trial_days", "28"), 28))),
-            "address": setting("trial_address")}
+            "days": min(90, max(7, doc_int(setting("trial_days", "42"), 42))),
+            "weekday": int(wd) if wd.isdigit() and int(wd) < 7 else 2,
+            "time": tm if TIME_RE.match(tm or "") else "17:00",
+            "blocked": blocked, "address": setting("trial_address")}
 
 
 def can_handle_trials(u=None):
@@ -6410,27 +6425,19 @@ def trial_new_count():
 app.jinja_env.globals["trial_new_count"] = trial_new_count
 
 
-def trial_dates(days):
-    """Kommende Trainingstermine (öffentlich sichtbar, ohne Ausfälle) -> [{id, date, start, end, title, groups}]."""
-    start = date.today() + timedelta(days=1)
-    end = date.today() + timedelta(days=days)
-    slots = q("""SELECT * FROM training_slots WHERE active=1
-                 AND (once_date IS NULL OR once_date BETWEEN ? AND ?) ORDER BY weekday, start""",
-              (start.isoformat(), end.isoformat()))
-    gmap = slot_group_map()
-    cancel = {(r["slot_id"], r["date"]) for r in q("SELECT slot_id, date FROM training_cancel WHERE date BETWEEN ? AND ?",
-                                                   (start.isoformat(), end.isoformat()))}
-    out, d = [], start
+def trial_dates(cfg=None):
+    """Feste Probetrainings-Termine (z. B. jeden Mittwoch 17 Uhr) ohne gesperrte Tage -> [{id, date, weekday, start}].
+    Die Webseite bietet nur diese Tage an; beim Zusagen lässt sich nur die Uhrzeit ändern."""
+    cfg = cfg or trial_cfg()
+    d = date.today() + timedelta(days=1)
+    end = date.today() + timedelta(days=cfg["days"])
+    out = []
     while d <= end:
-        iso = d.isoformat()
-        for s_ in slots:
-            if (s_["once_date"] == iso or (s_["once_date"] is None and s_["weekday"] == d.weekday())) and (s_["id"], iso) not in cancel:
-                out.append({"id": f"{s_['id']}:{iso}", "slot_id": s_["id"], "date": iso, "weekday": WEEKDAYS[d.weekday()],
-                            "start": s_["start"], "end": s_["end"] or "", "title": s_["title"] or "Training",
-                            "groups": [g["name"] for g in gmap.get(s_["id"], [])]})
+        if d.weekday() == cfg["weekday"] and d.isoformat() not in cfg["blocked"]:
+            out.append({"id": d.isoformat(), "date": d.isoformat(), "weekday": WEEKDAYS[d.weekday()],
+                        "start": cfg["time"], "end": "", "title": "Probetraining", "groups": []})
         d += timedelta(days=1)
-    out.sort(key=lambda x: (x["date"], x["start"]))
-    return out[:120]
+    return out
 
 
 def trial_device():
@@ -6460,7 +6467,7 @@ def trial_json_error(code, msg):
 @app.route("/api/probetraining/termine")
 def trial_api_dates():
     cfg = trial_device()
-    resp = jsonify({"termine": trial_dates(cfg["days"]), "disziplinen": cfg["disciplines"],
+    resp = jsonify({"termine": trial_dates(cfg), "uhrzeit": cfg["time"], "disziplinen": cfg["disciplines"],
                     "altersgruppen": TRIAL_AGE, "verein": setting("club_name") or VEREIN_NAME})
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -6479,10 +6486,12 @@ def trial_api_create():
     errors = {}
     if len(name) < 2:
         errors["name"] = "Bitte den Namen angeben."
-    if not TRIAL_MAIL_RE.match(email):
-        errors["email"] = "Bitte eine gültige E-Mail-Adresse angeben."
-    if phone and not re.fullmatch(r"[0-9 +()/.\-]{5,40}", phone):
+    if not phone:
+        errors["telefon"] = "Bitte eine Telefonnummer angeben, damit wir dich erreichen."
+    elif not re.fullmatch(r"[0-9 +()/.\-]{5,40}", phone) or len(re.sub(r"\D", "", phone)) < 5:
         errors["telefon"] = "Telefonnummer bitte nur mit Ziffern, Leerzeichen, + / - ."
+    if email and not TRIAL_MAIL_RE.match(email):
+        errors["email"] = "Diese E-Mail-Adresse stimmt nicht. Feld leer lassen geht auch."
     if data.get("einwilligung") is not True:
         errors["einwilligung"] = "Bitte der Verarbeitung der Daten zustimmen."
     age = data.get("altersgruppe") if data.get("altersgruppe") in TRIAL_AGE else ""
@@ -6491,12 +6500,13 @@ def trial_api_create():
         errors["disziplin"] = "Bitte eine Disziplin aus der Liste wählen."
     slot_id, wish_date = None, None
     term = clip("termin", 40)
-    if term:
-        found = next((t for t in trial_dates(cfg["days"]) if t["id"] == term), None)
-        if not found:
-            errors["termin"] = "Dieser Termin ist nicht mehr frei. Bitte einen anderen wählen."
-        else:
-            slot_id, wish_date = found["slot_id"], found["date"]
+    found = next((t for t in trial_dates(cfg) if t["id"] == term), None) if term else None
+    if not term:
+        errors["termin"] = "Bitte einen Termin wählen."
+    elif not found:
+        errors["termin"] = "Dieser Termin geht leider nicht mehr. Bitte einen anderen wählen."
+    else:
+        wish_date = found["date"]
     if errors:
         resp = jsonify({"ok": False, "error": "Bitte die markierten Felder prüfen.", "fields": errors})
         resp.status_code = 422
@@ -6521,7 +6531,7 @@ def trial_api_create():
     rid = cur.lastrowid
     staff = [r["id"] for r in q(f"SELECT id FROM users WHERE active=1 AND role IN ({','.join('?' * len(TRIAL_ROLES))})",
                                 TRIAL_ROLES)]
-    when = f" für {fmt_date(wish_date)}" if wish_date else ""
+    when = f" am {fmt_date(wish_date)}" if wish_date else ""
     notify(staff, "probe", "Neue Anfrage: Probetraining", f"{name} möchte ein Probetraining{when}"
            + (f" ({disc})" if disc else "") + ".", url_for("trial_detail", rid=rid))
     resp = jsonify({"ok": True, "id": rid})
@@ -6563,13 +6573,13 @@ def trial_answer_text(r, kind, d=None, t=None, title=""):
     if kind == "zusage":
         where = trial_cfg()["address"]
         return (f"Hallo {first},\n\nvielen Dank für deine Anfrage. Gern kannst du zum Probetraining kommen:\n\n"
-                f"{fmt_date(d) if d else '[Datum]'}{', ' + t + ' Uhr' if t else ''}{' – ' + title if title else ''}\n"
+                f"{fmt_date(d) if d else '[Datum]'}{', ' + t + ' Uhr' if t else ''}\n"
                 + (f"{where}\n" if where else "")
                 + "\nBitte bequeme Kleidung und flache Schuhe mitbringen. Sportgeräte stellt der Verein. "
                   "Wenn etwas dazwischenkommt, antworte einfach auf diese E-Mail.\n\n"
                   f"Viele Grüße\n{club}")
-    return (f"Hallo {first},\n\nvielen Dank für deine Anfrage. Leider passt der gewünschte Termin nicht. "
-            "Melde dich gern für einen anderen Tag, wir finden bestimmt etwas.\n\n"
+    return (f"Hallo {first},\n\nvielen Dank für deine Anfrage. Leider klappt der gewünschte Termin nicht. "
+            f"Frag gern über unsere Webseite einen anderen {WEEKDAYS[trial_cfg()['weekday']]} an.\n\n"
             f"Viele Grüße\n{club}")
 
 
@@ -6587,7 +6597,7 @@ def trials():
                     key=lambda r: (r["conf_date"] or "", r["conf_time"]))
     done = [r for r in rows if r not in new and r not in coming]
     return render_template("trials.html", new=new, coming=coming, done=done[:60], cfg=trial_cfg(),
-                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE)
+                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE, WEEKDAYS=WEEKDAYS)
 
 
 @app.route("/probetraining/<int:rid>", methods=["GET", "POST"])
@@ -6598,7 +6608,6 @@ def trial_detail(rid):
     r = trial_or_404(rid)
     u = current_user()
     cfg = trial_cfg()
-    dates = trial_dates(max(cfg["days"], 42))
     if request.method == "POST":
         action = request.form.get("action")
         now = datetime.now().isoformat(timespec="seconds")
@@ -6609,18 +6618,15 @@ def trial_detail(rid):
                 return redirect(url_for("trial_detail", rid=rid))
             conf_slot, conf_date, conf_time = None, None, ""
             if action == "zusage":
-                pick = request.form.get("termin", "")
-                found = next((t for t in dates if t["id"] == pick), None)
-                if found:
-                    conf_slot, conf_date, conf_time = found["slot_id"], found["date"], found["start"]
-                else:
-                    conf_date = parse_date(request.form.get("datum", ""))
-                    conf_time = request.form.get("uhrzeit", "").strip()
-                    if not conf_date or not TIME_RE.match(conf_time):
-                        flash("Bitte einen Termin aus der Liste wählen oder Datum und Uhrzeit eingeben.", "error")
-                        return redirect(url_for("trial_detail", rid=rid))
+                # Der Tag steht fest (den hat die Person gewählt); nur die Uhrzeit darf sich verschieben.
+                conf_date = r["wish_date"] or parse_date(request.form.get("datum", ""))
+                conf_time = request.form.get("uhrzeit", "").strip()
+                if not conf_date or not TIME_RE.match(conf_time):
+                    flash("Bitte eine Uhrzeit wie 17:00 eingeben." if r["wish_date"] else "Bitte Datum und Uhrzeit eingeben.",
+                          "error")
+                    return redirect(url_for("trial_detail", rid=rid))
             mailed = 0
-            if request.form.get("mail") == "1":
+            if request.form.get("mail") == "1" and r["email"]:
                 subject = ("Dein Probetraining" if action == "zusage" else "Deine Anfrage für ein Probetraining") \
                     + f" beim {setting('club_name') or VEREIN_NAME}"
                 if not mail_ready():
@@ -6654,22 +6660,17 @@ def trial_detail(rid):
         else:
             abort(400)
         return redirect(url_for("trial_detail", rid=rid))
-    wish = next((t for t in dates if t["slot_id"] == r["slot_id"] and t["date"] == r["wish_date"]), None)
-    first = wish or (dates[0] if dates else None)
     decider = q("SELECT name FROM users WHERE id=?", (r["decided_by"],), one=True) if r["decided_by"] else None
-    return render_template("trial_detail.html", r=r, dates=dates, wish=wish, decider=decider, cfg=cfg,
-                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE, mail_ok=mail_ready(),
-                           wish_slot=trial_slot_title(r["slot_id"]), conf_slot=trial_slot_title(r["conf_slot_id"]),
-                           text_yes=trial_answer_text(r, "zusage", first["date"] if first else None,
-                                                      first["start"] if first else None, first["title"] if first else ""),
-                           text_no=trial_answer_text(r, "absage"),
-                           default_pick=first["id"] if first else "")
+    return render_template("trial_detail.html", r=r, decider=decider, cfg=cfg,
+                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE, mail_ok=mail_ready() and bool(r["email"]),
+                           text_yes=trial_answer_text(r, "zusage", r["wish_date"], cfg["time"]),
+                           text_no=trial_answer_text(r, "absage"))
 
 
 def trial_guests(slot_id, iso):
-    """Zugesagte Probetrainings für einen Trainingstermin (für die Trainingsseite)."""
-    return q("""SELECT id, name, discipline, age_group FROM trial_requests WHERE status IN ('zugesagt','erledigt')
-                AND conf_slot_id=? AND conf_date=? ORDER BY name""", (slot_id, iso))
+    """Zugesagte Probetrainings an diesem Tag (für die Trainingsseite; das Probetraining hat feste Zeiten)."""
+    return q("""SELECT id, name, discipline, age_group, conf_time FROM trial_requests WHERE status IN ('zugesagt','erledigt')
+                AND conf_date=? ORDER BY conf_time, name""", (iso,))
 
 
 # ---------------------------------------------------------------- DISAG-Laptop (Abruf)
