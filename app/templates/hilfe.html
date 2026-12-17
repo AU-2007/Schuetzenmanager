@@ -266,6 +266,17 @@
       <p class="tip">Mannschaftsführer und Trainer sehen dort unter <b>Verwaltung</b> nur ihre Bereiche, z. B. Gegner, Saisonauswertung oder Trainingszeiten.</p>
       <p class="tip">Zeitpläne gehen als Auftrag an den Server; das Ergebnis steht danach unter Wartung &amp; Updates.</p>
     </details>
+    <details class="card help" id="hilfe-probetraining">
+      <summary>Probetraining-Anfragen von der Webseite</summary>
+      <p>Wer auf der Vereinswebseite ein Probetraining anfragt, erscheint unter <b>Menü → <a href="{{ url_for('trials') }}">Probetraining</a></b> (für Trainer, Mannschaftsführer und Admins). Eine Zahl am Menüpunkt und auf der Übersicht zeigt neue Anfragen.</p>
+      <ol>
+        <li>Anfrage öffnen: Kontakt, Alter, Disziplin, Wunschtermin und Nachricht.</li>
+        <li><b>Zusagen</b>: Termin wählen (die Trainingszeiten stehen zur Auswahl, sonst „Anderer Termin“), den vorbereiteten Text bei Bedarf ändern und absenden. Die Person bekommt ihn per E-Mail.</li>
+        <li>Oder <b>Absagen</b>, ebenfalls mit Text.</li>
+        <li>Nach dem Termin <b>War da</b> oder <b>Nicht gekommen</b> antippen. Eine interne Notiz sieht nur das Trainerteam.</li>
+      </ol>
+      <p class="tip">Zugesagte Gäste stehen auch auf der Seite des jeweiligen Trainings. Benachrichtigungen dazu im Profil unter <i>Benachrichtigungen</i> einstellen. Einrichten: App-Einstellungen → Webseite.</p>
+    </details>
     <details class="card help" id="hilfe-disag-laptop">
       <summary>Startlisten automatisch auf den DISAG-Laptop</summary>
       <p>Unter <a href="{{ url_for('cfg_page', bereich='disag') }}">App-Einstellungen → DISAG-Laptop</a> einschalten, einen Geräteschlüssel erzeugen und das Programm für den Laptop herunterladen. Am Laptop einmal <code>powershell -ExecutionPolicy Bypass -File .\disag-abruf.ps1 -Einrichten</code> ausführen und den Schlüssel einfügen.</p>

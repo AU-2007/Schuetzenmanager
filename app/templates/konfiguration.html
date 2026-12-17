@@ -97,6 +97,53 @@
   <div><button class="btn primary" {{ 'disabled' if not runner or busy }}>Speichern</button></div>
 </form>
 
+{% elif bereich == 'webseite' %}
+<p class="muted doc-lead">Auf der Vereinswebseite (WordPress) gibt es ein Formular für ein Probetraining. Jede Anfrage landet in der App unter <a href="{{ url_for('trials') }}">Probetraining</a>. Dort sagen Trainer, Mannschaftsführer oder Admins zu oder ab, die Person bekommt die Antwort per E-Mail.</p>
+
+{% if new_key %}
+<div class="card stack doc-key">
+  <h2 style="margin:0">Neuer Schlüssel für die Webseite</h2>
+  <p style="margin:0">In WordPress unter <i>Einstellungen → Probetraining</i> einfügen. Er wird <b>nur dieses eine Mal</b> angezeigt; ein alter Schlüssel gilt ab sofort nicht mehr.</p>
+  <input class="mono" value="{{ new_key }}" readonly onclick="this.select()" aria-label="Schlüssel für die Webseite">
+</div>
+{% endif %}
+
+<form method="post" class="card stack">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="action" value="save">
+  <label class="check"><input type="checkbox" name="on" value="1" {{ 'checked' if trial.on }}> Anfragen von der Webseite annehmen</label>
+  <label>Disziplinen im Formular <span class="muted small">(eine pro Zeile)</span><textarea name="disciplines" rows="5">{{ trial.disciplines|join('\n') }}</textarea></label>
+  <label>Adresse für die Zusage-Mail <span class="muted small">(z. B. Straße, Ort; leer = keine)</span><input name="address" value="{{ trial.address }}" maxlength="160"></label>
+  <div class="row2">
+    <label>Trainingstermine im Voraus zeigen <span class="muted small">(7–60 Tage)</span><input type="number" name="days" value="{{ trial.days }}" min="7" max="60" class="cfg-num" required></label>
+    <label>Anfragen löschen nach <span class="muted small">(14–365 Tage nach dem Termin)</span><input type="number" name="keep" value="{{ trial.keep }}" min="14" max="365" class="cfg-num" required></label>
+  </div>
+  <div><button class="btn primary">Speichern</button></div>
+</form>
+
+<section class="card stack">
+  <h2 style="margin:0">Verbindung zur Webseite</h2>
+  <p style="margin:0">{% if not trial.has_key %}Noch kein Schlüssel.{% elif trial.seen %}Zuletzt gemeldet: {{ trial.seen|seit }}{% else %}Schlüssel vorhanden, die Webseite hat sich noch nicht gemeldet.{% endif %}</p>
+  <p class="muted small" style="margin:0">Adresse der App für das Plugin: <code>{{ public_base }}</code> · Anfragen: {{ trial_counts.neu }} neu, {{ trial_counts.zugesagt }} zugesagt</p>
+  <div class="row-actions">
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="key">
+      <button class="btn">{{ 'Neuen Schlüssel erzeugen' if trial.has_key else 'Schlüssel erzeugen' }}</button></form>
+    {% if trial.has_key %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="forget">
+      <button class="btn danger">Schlüssel löschen</button></form>{% endif %}
+  </div>
+</section>
+
+<details class="card fold">
+  <summary>So richtest du die Webseite ein</summary>
+  <ol>
+    <li>In WordPress das Plugin <b>SV Roland Probetraining</b> hochladen und aktivieren (Plugins → Installieren → Plugin hochladen).</li>
+    <li>Oben <b>Schlüssel erzeugen</b>, dann in WordPress unter <i>Einstellungen → Probetraining</i> die Adresse der App (<code>{{ public_base }}</code>) und den Schlüssel eintragen, <b>Verbindung testen</b>.</li>
+    <li>Das Plugin legt die Seite <i>Probetraining</i> mit dem Formular an. Den Datenschutz-Text auf der Webseite um das Formular ergänzen.</li>
+    <li>Wer benachrichtigt werden möchte, stellt das im Profil unter <i>Benachrichtigungen → Probetraining</i> ein.</li>
+  </ol>
+  <p class="tip">Die Webseite schickt die Anfragen direkt vom WordPress-Server an die App; Besucher kommen mit der App nicht in Berührung. Der Schlüssel darf nur Termine lesen und Anfragen anlegen.</p>
+</details>
+
 {% elif bereich == 'disag' %}
 <p class="muted doc-lead">Sobald bei einem Heimwettkampf Uhrzeit und Standbelegung gespeichert sind, holt sich der DISAG-Laptop die Startliste von selbst und legt sie in einen Ordner (Standard <code>C:\DISAG-Import</code>). Wie oft und wohin, stellst du am Laptop ein. In OpticScore dann nur noch importieren und den Wettkampf öffnen.</p>
 

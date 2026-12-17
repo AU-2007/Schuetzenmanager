@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Probetraining{% endblock %}
+{% macro tcard(r) %}
+<a class="card ev-card" href="{{ url_for('trial_detail', rid=r.id) }}">
+  <span class="ev-kind k-sonstiges">Probetraining</span>
+  <b class="ev-title">{{ r.name }}</b>
+  <span class="muted small">
+    {% if r.status == 'zugesagt' or r.status == 'erledigt' %}{{ r.conf_date|datum if r.conf_date else '' }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}{% if r.conf_title %} · {{ r.conf_title }}{% endif %}
+    {% elif r.wish_date %}Wunsch: {{ r.wish_date|datum }}{% if r.slot_start %}, {{ r.slot_start }} Uhr{% endif %}{% if r.slot_title %} · {{ r.slot_title }}{% endif %}
+    {% elif r.wish_text %}Wunsch: {{ r.wish_text }}{% else %}Termin offen{% endif %}
+  </span>
+  <span class="ev-pills">
+    {% if r.status == 'neu' %}<span class="pill open-badge">Neu</span>
+    {% elif r.status == 'zugesagt' %}<span class="pill av-ja">Zugesagt</span>
+    {% elif r.status == 'abgesagt' %}<span class="pill cancel">Abgesagt</span>
+    {% else %}<span class="pill">{{ 'War da' if r.outcome == 'da' else ('Nicht gekommen' if r.outcome == 'nicht_da' else 'Erledigt') }}</span>{% endif %}
+    {% if r.discipline %}<span class="pill grp">{{ r.discipline }}</span>{% endif %}
+    {% if r.age_group %}<span class="pill grp">{{ AGE[r.age_group] }}</span>{% endif %}
+  </span>
+</a>
+{% endmacro %}
+{% block content %}
+<div class="head-row">
+  <h1>Probetraining</h1>
+  {% if me.role == 'admin' %}<a class="btn" href="{{ url_for('cfg_page', bereich='webseite') }}">Formular einstellen</a>{% endif %}
+</div>
+<p class="muted">Anfragen von der Vereinswebseite. Öffnen, zusagen oder absagen: Die Person bekommt die Antwort per E-Mail.{% if not cfg.on %} <b>Das Formular auf der Webseite ist gerade ausgeschaltet.</b>{% endif %}</p>
+
+<h2>Neu{% if new %} ({{ new|length }}){% endif %}</h2>
+{% if new %}<div class="ev-list">{% for r in new %}{{ tcard(r) }}{% endfor %}</div>
+{% else %}<div class="card"><p class="muted" style="margin:0">Keine offenen Anfragen.</p></div>{% endif %}
+
+<h2>Kommende Probetrainings</h2>
+{% if coming %}<div class="ev-list">{% for r in coming %}{{ tcard(r) }}{% endfor %}</div>
+{% else %}<div class="card"><p class="muted" style="margin:0">Gerade ist keins zugesagt.</p></div>{% endif %}
+
+{% if done %}
+<details class="card fold" style="margin-top:18px">
+  <summary>Frühere und abgesagte ({{ done|length }})</summary>
+  <div class="ev-list" style="margin-top:12px">{% for r in done %}{{ tcard(r) }}{% endfor %}</div>
+</details>
+{% endif %}
+<p class="muted small" style="margin-top:18px">Anfragen werden {{ cfg.keep }} Tage nach dem Termin automatisch gelöscht (Datenschutz).</p>
+{% endblock %}

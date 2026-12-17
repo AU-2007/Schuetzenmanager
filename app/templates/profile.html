@@ -143,7 +143,7 @@
     <p class="small" style="margin:0">Die App kann dich erinnern, wenn du bei einem Wettkampf noch nicht geantwortet hast, und dir sagen, wenn du aufgestellt wirst. Du entscheidest für jede Nachricht, ob sie aufs Handy (Push), per E-Mail oder gar nicht kommt.</p>
     <form method="post" action="{{ url_for('push_prefs') }}" class="stack notify-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      {% for kind, (label, _legacy) in NOTIFY_KINDS.items() if kind != 'absage' or leads_team %}
+      {% for kind, (label, _legacy) in NOTIFY_KINDS.items() if (kind != 'absage' or leads_team) and (kind != 'probe' or me.role in ('admin', 'leader', 'trainer')) %}
       {% set cur = notify_channel(me, kind) %}
       <label>{{ label }}
         <select name="notify_{{ kind }}">

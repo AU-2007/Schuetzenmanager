@@ -12,6 +12,12 @@
   {% if can_edit %}<p style="margin:6px 0 0"><a class="small" href="{{ url_for('training_slots') }}{{ '#sonder' if s.once_date }}">{{ 'Sondertraining ändern' if s.once_date else 'Trainingszeiten verwalten' }}</a></p>{% endif %}
 </div>
 
+{% if trial_guests %}
+<div class="card" style="margin-bottom:12px"><b>Probetraining:</b>
+  {% for g in trial_guests %}<a href="{{ url_for('trial_detail', rid=g.id) }}">{{ g.name }}</a>{% if g.discipline %} <span class="muted small">({{ g.discipline }})</span>{% endif %}{{ ', ' if not loop.last }}{% endfor %}
+</div>
+{% endif %}
+
 {% if cancelled %}
 <div class="flash error">Dieses Training fällt aus{% if reason %}: {{ reason }}{% endif %}.</div>
 {% endif %}

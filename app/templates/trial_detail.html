@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Probetraining: {{ r.name }}{% endblock %}
+{% block content %}
+<p><a class="back" href="{{ url_for('trials') }}">← Probetraining</a></p>
+<div class="head-row">
+  <h1>{{ r.name }}</h1>
+  <span class="pill {{ {'neu': 'open-badge', 'zugesagt': 'av-ja', 'abgesagt': 'cancel'}.get(r.status, '') }}">{{ STATUS[r.status] }}</span>
+</div>
+<p class="muted small">Angefragt am {{ r.created_at[:10]|datum }} um {{ r.created_at[11:16] }} Uhr über die Webseite{% if decider %} · bearbeitet von {{ decider.name }}{% endif %}</p>
+
+<div class="trial">
+<section class="card stack">
+  <h2 style="margin:0">Kontakt</h2>
+  <p style="margin:0"><a href="mailto:{{ r.email }}">{{ r.email }}</a>{% if r.phone %} · <a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a>{% endif %}</p>
+  <dl class="kv">
+    {% if r.age_group %}<dt>Alter</dt><dd>{{ AGE[r.age_group] }}</dd>{% endif %}
+    {% if r.discipline %}<dt>Disziplin</dt><dd>{{ r.discipline }}</dd>{% endif %}
+    <dt>Wunschtermin</dt><dd>{% if r.wish_date %}{{ r.wish_date|datum }}{% if wish_slot %}, {{ wish_slot.start }} Uhr · {{ wish_slot.title }}{% endif %}{% else %}keiner gewählt{% endif %}{% if r.wish_text %}<br><span class="muted">„{{ r.wish_text }}“</span>{% endif %}</dd>
+    {% if r.message %}<dt>Nachricht</dt><dd style="white-space:pre-line">{{ r.message }}</dd>{% endif %}
+  </dl>
+</section>
+
+{% if r.status in ('zugesagt', 'abgesagt', 'erledigt') %}
+<section class="card stack">
+  <h2 style="margin:0">{{ 'Zugesagt' if r.status != 'abgesagt' else 'Abgesagt' }}</h2>
+  {% if r.conf_date %}<p style="margin:0"><b>{{ r.conf_date|datum }}{% if r.conf_time %}, {{ r.conf_time }} Uhr{% endif %}</b>{% if conf_slot %} · {{ conf_slot.title }}{% endif %}</p>{% endif %}
+  <p class="muted small" style="margin:0">{{ 'Antwort per E-Mail verschickt.' if r.mailed else 'Antwort nicht per E-Mail verschickt (selbst Bescheid geben).' }}</p>
+  <details><summary>Text der Antwort</summary><pre class="report" style="white-space:pre-wrap">{{ r.answer }}</pre></details>
+  <div class="row-actions">
+    {% if r.status == 'zugesagt' %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" name="action" value="da">War da</button></form>
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" name="action" value="nicht_da">Nicht gekommen</button></form>
+    {% endif %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" name="action" value="neu">Wieder öffnen</button></form>
+  </div>
+</section>
+{% endif %}
+
+{% if r.status == 'neu' %}
+<section class="card stack">
+  <h2 style="margin:0">Zusagen</h2>
+  <form method="post" class="stack" id="yes">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Termin
+      <select name="termin" id="trial-pick">
+        {% for t in dates %}<option value="{{ t.id }}" data-date="{{ t.date|datum }}" data-time="{{ t.start }}" data-title="{{ t.title }}" {{ 'selected' if t.id == default_pick }}>{{ t.date|datum }}, {{ t.start }}{% if t.end %}–{{ t.end }}{% endif %} · {{ t.title }}{% if t.groups %} ({{ t.groups|join(', ') }}){% endif %}{% if wish and t.id == wish.id %} – Wunsch{% endif %}</option>{% endfor %}
+        <option value="">Anderer Termin …</option>
+      </select></label>
+    <div class="row2" id="trial-other" {{ 'hidden' if dates }}>
+      <label>Datum<input type="date" name="datum"></label>
+      <label>Uhrzeit<input type="time" name="uhrzeit"></label>
+    </div>
+    <label>Antwort an {{ r.name.split()[0] }}<textarea name="answer" rows="11" id="trial-yes">{{ text_yes }}</textarea></label>
+    <label class="check"><input type="checkbox" name="mail" value="1" {{ 'checked' if mail_ok }} {{ 'disabled' if not mail_ok }}> Per E-Mail an {{ r.email }} schicken{% if not mail_ok %} <span class="muted small">(E-Mail-Versand ist nicht eingerichtet)</span>{% endif %}</label>
+    <div><button class="btn primary" name="action" value="zusage">Zusagen</button></div>
+  </form>
+</section>
+
+<details class="card fold">
+  <summary>Absagen</summary>
+  <form method="post" class="stack" style="margin-top:10px">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Antwort<textarea name="answer" rows="7">{{ text_no }}</textarea></label>
+    <label class="check"><input type="checkbox" name="mail" value="1" {{ 'checked' if mail_ok }} {{ 'disabled' if not mail_ok }}> Per E-Mail schicken</label>
+    <div><button class="btn danger" name="action" value="absage">Absagen</button></div>
+  </form>
+</details>
+{% endif %}
+
+<section class="card stack">
+  <h2 style="margin:0">Interne Notiz</h2>
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="note" rows="3" placeholder="Nur für Trainer und Vorstand sichtbar">{{ r.note }}</textarea>
+    <div class="row-actions"><button class="btn" name="action" value="notiz">Notiz speichern</button></div>
+  </form>
+  {% if me.role == 'admin' %}
+  <form method="post" onsubmit="return confirm('Anfrage endgültig löschen?')"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn danger small-btn" name="action" value="loeschen">Anfrage löschen</button></form>
+  {% endif %}
+</section>
+
+</div>
+
+<script>
+(function () {
+  var pick = document.getElementById('trial-pick'), other = document.getElementById('trial-other'), txt = document.getElementById('trial-yes');
+  if (!pick) return;
+  var last = pick.options[pick.selectedIndex];
+  pick.addEventListener('change', function () {
+    var o = pick.options[pick.selectedIndex];
+    other.hidden = !!o.value;
+    // Datum im Text mitziehen, solange niemand die Zeile geändert hat
+    if (o.value && last && last.value) {
+      var a = last.dataset.date + ', ' + last.dataset.time + ' Uhr – ' + last.dataset.title;
+      var b = o.dataset.date + ', ' + o.dataset.time + ' Uhr – ' + o.dataset.title;
+      if (txt.value.indexOf(a) >= 0) txt.value = txt.value.replace(a, b);
+    }
+    if (o.value) last = o;
+  });
+})();
+</script>
+{% endblock %}

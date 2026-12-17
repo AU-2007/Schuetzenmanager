@@ -1578,3 +1578,11 @@ a.menu-head.on { background: var(--ok-soft); }
 :root[data-theme="dark"] .menu-head .avatar, :root[data-theme="dark"] .avatar { background: #24603a; }
 :root[data-theme="dark"] code { background: var(--field-bg); }
 :root[data-theme="dark"] .report { background: var(--field-bg); }
+
+/* Probetraining */
+.kv { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 6px 16px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .kv { grid-template-columns: 1fr; } .kv dt { margin-top: 6px; } }
+.menu-count { margin-left: auto; background: var(--red, #c0392b); color: #fff; border-radius: 999px; font-size: .75rem; font-weight: 600; padding: 1px 7px; }
+.trial > .card { margin-bottom: 14px; }

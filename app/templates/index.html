@@ -11,6 +11,7 @@
   {% else %}
   <span class="home-status done">✓ Alles beantwortet</span>
   {% endif %}
+  {% set tn = trial_new_count() %}{% if tn %}<a class="home-status open" href="{{ url_for('trials') }}"><b>{{ tn }}</b> {{ 'neue Anfrage' if tn == 1 else 'neue Anfragen' }} für ein Probetraining</a>{% endif %}
 </div>
 
 <div class="home">

@@ -530,6 +530,31 @@ CREATE TABLE IF NOT EXISTS event_rsvp (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (event_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS trial_requests (      -- Probetraining-Anfragen von der Vereinswebseite
+  id INTEGER PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  age_group TEXT NOT NULL DEFAULT '',            -- jugend | erwachsen | ''
+  discipline TEXT NOT NULL DEFAULT '',
+  slot_id INTEGER REFERENCES training_slots(id) ON DELETE SET NULL,   -- gewünschtes Training
+  wish_date TEXT,                                -- gewünschter Tag (aus der Terminliste)
+  wish_text TEXT NOT NULL DEFAULT '',            -- „passt mir am besten …“
+  message TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'neu',            -- neu | zugesagt | abgesagt | erledigt
+  conf_slot_id INTEGER REFERENCES training_slots(id) ON DELETE SET NULL,
+  conf_date TEXT, conf_time TEXT NOT NULL DEFAULT '',
+  answer TEXT NOT NULL DEFAULT '',               -- Text der Antwort an die Person
+  mailed INTEGER NOT NULL DEFAULT 0,             -- Antwort per E-Mail verschickt
+  note TEXT NOT NULL DEFAULT '',                 -- interne Notiz
+  outcome TEXT NOT NULL DEFAULT '',              -- da | nicht_da (nach dem Termin)
+  decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  decided_at TEXT,
+  consent_at TEXT NOT NULL,                      -- Einwilligung Datenschutz auf der Webseite
+  ip_hash TEXT NOT NULL DEFAULT ''               -- nur gegen Spam (gesalzen, nicht umkehrbar)
+);
+CREATE INDEX IF NOT EXISTS trial_requests_status ON trial_requests(status, created_at);
 CREATE TABLE IF NOT EXISTS absences (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -602,6 +627,7 @@ MIGRATIONS = [
     ("users", "notify_lineup", "TEXT"),
     ("users", "notify_absage", "TEXT"),
     ("users", "notify_event", "TEXT"),
+    ("users", "notify_probe", "TEXT"),
     ("availability", "auto", "INTEGER NOT NULL DEFAULT 0"),  # 1 = durch Abwesenheit gesetzt
     ("teams", "archived", "INTEGER NOT NULL DEFAULT 0"),     # 1 = frühere Saison (Archiv)
     ("doc_pages", "rev", "INTEGER NOT NULL DEFAULT 1"),      # Handbuch: zählt jedes Speichern
@@ -1048,11 +1074,14 @@ def track_activity():
 
 @app.before_request
 def csrf_protect():
-    if request.method == "POST":
+    if request.method == "POST" and request.endpoint not in CSRF_EXEMPT:
         token = session.get("csrf")
         sent = request.form.get("csrf", "") or request.headers.get("X-CSRF-Token", "")
         if not token or not secrets.compare_digest(token, sent):
             abort(400, "Ungültiges Formular-Token – bitte Seite neu laden.")
+
+
+CSRF_EXEMPT = {"trial_api_create"}     # meldet sich mit Schlüssel an, nicht mit Sitzung/Cookie
 
 
 @app.context_processor
@@ -1508,6 +1537,7 @@ NOTIFY_KINDS = {
     "lineup": ("Wenn ich aufgestellt werde", "push_lineup"),
     "absage": ("Wenn ein aufgestellter Schütze absagt (für Mannschaftsführer)", None),
     "event": ("Neue Veranstaltungen, Terminabstimmungen und Änderungen daran", None),
+    "probe": ("Neue Anfragen für ein Probetraining von der Webseite (für Trainer, Mannschaftsführer und Admins)", None),
 }
 NOTIFY_CHANNELS = {"push": "Push aufs Handy", "email": "E-Mail", "beides": "Push und E-Mail", "aus": "Aus"}
 
@@ -1709,6 +1739,10 @@ def _push_loop():
             unifi_poe_hourly()              # PoE-Verbrauch stündlich messen (Durchschnitt auf der Live-Seite)
         except Exception:
             app.logger.exception("UniFi-PoE")
+        try:
+            trial_cleanup()                 # Probetraining-Anfragen nach der Frist löschen (Datenschutz)
+        except Exception:
+            app.logger.exception("Probetraining-Löschfrist")
         time.sleep(600)
 
 
@@ -1791,6 +1825,8 @@ def push_prefs():
         vals[kind] = v if v in NOTIFY_CHANNELS else "push"
     ex("UPDATE users SET notify_remind=?, notify_lineup=?, notify_absage=? WHERE id=?",
        (vals["remind"], vals["lineup"], vals["absage"], u["id"]))
+    if u["role"] in TRIAL_ROLES and f"notify_probe" in request.form:
+        ex("UPDATE users SET notify_probe=? WHERE id=?", (vals["probe"], u["id"]))
     if any(v in ("email", "beides") for v in vals.values()) and not u["email_ok"]:
         flash("Gespeichert. Für E-Mails bitte noch unten eine Adresse eintragen und bestätigen.", "info")
     else:
@@ -4134,7 +4170,8 @@ def training_detail(slot_id, iso):
     c = q("SELECT reason FROM training_cancel WHERE slot_id=? AND date=?", (slot_id, d), one=True)
     past = d < date.today().isoformat()
     too_far = d > (date.today() + timedelta(days=BOOK_DAYS_AHEAD)).isoformat()
-    return render_template("training_detail.html", s=s, d=d, groups=groups, booked=booked, areas=areas,
+    guests = trial_guests(slot_id, d) if can_handle_trials(u) else []
+    return render_template("training_detail.html", s=s, d=d, groups=groups, booked=booked, areas=areas, trial_guests=guests,
                            my_area=my_area, total_lanes=s["lanes"] + (s["lanes2"] or 0),
                            coming=groups["ja"] + groups["spaeter"],
                            tgroups=slot_group_map().get(s["id"], []),
@@ -4977,7 +5014,7 @@ ZEITPLAN_NUMS = {"tage": ("Tägliche Sicherungen aufheben (Tage)", 1, 365),
                  "manuell": ("Sicherungen von Hand behalten", 1, 50)}
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 CFG_SECTIONS = {"darstellung": "Darstellung", "aufbewahrung": "Aufbewahrung", "server": "Zeitpläne & Sicherungen",
-                "disag": "DISAG-Laptop"}
+                "disag": "DISAG-Laptop", "webseite": "Probetraining-Formular (Webseite)"}
 
 
 def zeitplan_param(form):
@@ -5052,8 +5089,12 @@ def settings_nav():
         ("Sportbetrieb", "target", [
             can_edit_opponents() and it("Gegner", "opponents", desc="Vereine, Mannschaften und Schützen"),
             can_manage_training() and it("Trainingszeiten", "training_slots", desc="Feste Zeiten und Sondertrainings"),
+            can_handle_trials(u) and it("Probetraining-Anfragen", "trials", also=("trial_detail",), desc="Von der Webseite: zusagen oder absagen"),
             u["role"] in ("admin", "leader") and it("Saisonauswertung", "season_report", desc="Zum Drucken oder für Excel"),
             admin and it("Neue Saison", "season_new", desc="Mannschaften in die nächste Saison übernehmen"),
+        ]),
+        ("Webseite", "share", [
+            admin and it("Probetraining-Formular", "cfg_page", bereich="webseite", desc="Anfragen von der Vereinswebseite"),
         ]),
         ("Schießstand", "download", [
             admin and it("DISAG-Laptop", "cfg_page", bereich="disag", desc="Startlisten automatisch nach OpticScore"),
@@ -5126,6 +5167,35 @@ def cfg_page(bereich):
                 flash("Schlüssel gelöscht. Der Laptop bekommt keine Startlisten mehr, bis du einen neuen einträgst.", "success")
             else:
                 abort(400)
+        elif bereich == "webseite":
+            action = request.form.get("action")
+            if action == "save":
+                keep, days = request.form.get("keep", "").strip(), request.form.get("days", "").strip()
+                if not keep.isdigit() or not 14 <= int(keep) <= 365:
+                    flash("Löschen nach: bitte eine Zahl von 14 bis 365 Tagen.", "error")
+                    return redirect(url_for("cfg_page", bereich=bereich))
+                if not days.isdigit() or not 7 <= int(days) <= 60:
+                    flash("Termine im Voraus: bitte eine Zahl von 7 bis 60 Tagen.", "error")
+                    return redirect(url_for("cfg_page", bereich=bereich))
+                discs = [l.strip()[:60] for l in request.form.get("disciplines", "").splitlines() if l.strip()][:20]
+                set_setting("trial_on", "1" if request.form.get("on") else "0")
+                set_setting("trial_keep_days", str(int(keep)))
+                set_setting("trial_days", str(int(days)))
+                set_setting("trial_disciplines", "\n".join(discs) or TRIAL_DISCIPLINES_DEFAULT)
+                set_setting("trial_address", " ".join(request.form.get("address", "").split())[:160])
+                flash("Gespeichert.", "success")
+            elif action == "key":
+                tok = secrets.token_urlsafe(32)
+                set_setting("trial_key_hash", hashlib.sha256(tok.encode()).hexdigest())
+                set_setting("trial_seen", "")
+                return render_cfg(bereich, new_key=tok)
+            elif action == "forget":
+                set_setting("trial_key_hash", "")
+                set_setting("trial_seen", "")
+                flash("Schlüssel gelöscht. Die Webseite kann keine Anfragen mehr schicken, bis ein neuer eingetragen ist.",
+                      "success")
+            else:
+                abort(400)
         else:
             abort(405)
         return redirect(url_for("cfg_page", bereich=bereich))
@@ -5137,7 +5207,11 @@ def render_cfg(bereich, new_key=None):
     disag = disag_cfg()
     previews = [{"name": oss_file_name(m, t), "n": n, "date": m["date"], "time": m["time"], "team": t["name"],
                  "opponent": m["opponent"], "id": m["id"]} for m, t, _d, n in disag_matches()] if bereich == "disag" else []
-    resp = render_template("konfiguration.html", bereich=bereich, new_key=new_key, disag=disag, previews=previews, SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
+    trial = trial_cfg() if bereich == "webseite" else None
+    trial_counts = {k: q("SELECT COUNT(*) n FROM trial_requests WHERE status=?", (k,), one=True)["n"] for k in TRIAL_STATUS} \
+        if bereich == "webseite" else {}
+    resp = render_template("konfiguration.html", bereich=bereich, new_key=new_key, disag=disag, previews=previews,
+                           trial=trial, trial_counts=trial_counts, public_base=(setting("public_url") or request.host_url).rstrip("/"), SECTIONS=CFG_SECTIONS, THEMES=THEMES, ACCENTS=ACCENTS,
                            def_theme=setting("default_theme") or "auto", def_accent=setting("default_accent") or "gruen",
                            NUMS=CFG_NUMS, nums={k: cfg_int(k) for k in CFG_NUMS},
                            z=zeitplan_now(maint), ZNUMS=ZEITPLAN_NUMS, DAYS=ZEITPLAN_DAYS, maint=maint,
@@ -6297,6 +6371,305 @@ def team_flex_export(tid):
             for r in q("""SELECT u.* FROM team_members tm JOIN users u ON u.id=tm.user_id
                           WHERE tm.team_id=? AND u.active=1 ORDER BY u.name""", (tid,))]
     return csv_response(flex_csv(rows, WAFFENART.get(t["discipline"], "")), f"{t['name']}_FLEX_SchuetzenMitVereinWaffenart")
+
+
+# ---------------------------------------------------------------- Probetraining (Anfragen von der Webseite)
+# Die Vereinswebseite (WordPress-Plugin „SV Roland Probetraining“) schickt Anfragen mit einem eigenen Schlüssel an
+# /api/probetraining. Sie erscheinen unter /probetraining; Trainer, Mannschaftsführer und Admins sagen zu oder ab,
+# die Person bekommt die Antwort per E-Mail. Gespeichert wird nur, was für die Antwort nötig ist; nach einer
+# Frist werden Anfragen automatisch gelöscht.
+TRIAL_ROLES = ("admin", "leader", "trainer")
+TRIAL_STATUS = {"neu": "Neu", "zugesagt": "Zugesagt", "abgesagt": "Abgesagt", "erledigt": "Erledigt"}
+TRIAL_AGE = {"jugend": "Kind / Jugend (unter 18)", "erwachsen": "Erwachsen"}
+TRIAL_DISCIPLINES_DEFAULT = "Luftgewehr\nLuftpistole\nSportgewehr (Kleinkaliber)\nSportpistole / Großkaliber\nBogen"
+TRIAL_MAIL_RE = re.compile(r"^[^@\s<>\"',;]{1,64}@[A-Za-z0-9.-]{1,180}\.[A-Za-z]{2,24}$")
+TRIAL_LIMITS = {"per_ip_hour": 3, "per_day": 40}
+
+
+def trial_cfg():
+    lines = [l.strip()[:60] for l in (setting("trial_disciplines") or TRIAL_DISCIPLINES_DEFAULT).splitlines() if l.strip()]
+    return {"on": setting("trial_on") == "1", "has_key": bool(setting("trial_key_hash")),
+            "seen": setting("trial_seen"), "disciplines": lines[:20],
+            "keep": min(365, max(14, doc_int(setting("trial_keep_days", "90"), 90))),
+            "days": min(60, max(7, doc_int(setting("trial_days", "28"), 28))),
+            "address": setting("trial_address")}
+
+
+def can_handle_trials(u=None):
+    u = u or current_user()
+    return bool(u and u["role"] in TRIAL_ROLES)
+
+
+def trial_new_count():
+    if not can_handle_trials():
+        return 0
+    r = q("SELECT COUNT(*) n FROM trial_requests WHERE status='neu'", one=True)
+    return r["n"] if r else 0
+
+
+app.jinja_env.globals["trial_new_count"] = trial_new_count
+
+
+def trial_dates(days):
+    """Kommende Trainingstermine (öffentlich sichtbar, ohne Ausfälle) -> [{id, date, start, end, title, groups}]."""
+    start = date.today() + timedelta(days=1)
+    end = date.today() + timedelta(days=days)
+    slots = q("""SELECT * FROM training_slots WHERE active=1
+                 AND (once_date IS NULL OR once_date BETWEEN ? AND ?) ORDER BY weekday, start""",
+              (start.isoformat(), end.isoformat()))
+    gmap = slot_group_map()
+    cancel = {(r["slot_id"], r["date"]) for r in q("SELECT slot_id, date FROM training_cancel WHERE date BETWEEN ? AND ?",
+                                                   (start.isoformat(), end.isoformat()))}
+    out, d = [], start
+    while d <= end:
+        iso = d.isoformat()
+        for s_ in slots:
+            if (s_["once_date"] == iso or (s_["once_date"] is None and s_["weekday"] == d.weekday())) and (s_["id"], iso) not in cancel:
+                out.append({"id": f"{s_['id']}:{iso}", "slot_id": s_["id"], "date": iso, "weekday": WEEKDAYS[d.weekday()],
+                            "start": s_["start"], "end": s_["end"] or "", "title": s_["title"] or "Training",
+                            "groups": [g["name"] for g in gmap.get(s_["id"], [])]})
+        d += timedelta(days=1)
+    out.sort(key=lambda x: (x["date"], x["start"]))
+    return out[:120]
+
+
+def trial_device():
+    """Schlüssel der Webseite aus 'Authorization: Bearer …' prüfen, sonst 401/404."""
+    import hashlib
+    cfg = trial_cfg()
+    if not cfg["on"] or not cfg["has_key"]:
+        abort(404)
+    auth = request.headers.get("Authorization", "")
+    tok = auth[7:].strip() if auth.startswith("Bearer ") else ""
+    if not (20 <= len(tok) <= 100) or not secrets.compare_digest(
+            hashlib.sha256(tok.encode()).hexdigest(), setting("trial_key_hash")):
+        abort(401)
+    now = datetime.now().isoformat(timespec="seconds")
+    if setting("trial_seen")[:16] != now[:16]:
+        set_setting("trial_seen", now)
+    return cfg
+
+
+def trial_json_error(code, msg):
+    resp = jsonify({"ok": False, "error": msg})
+    resp.status_code = code
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/probetraining/termine")
+def trial_api_dates():
+    cfg = trial_device()
+    resp = jsonify({"termine": trial_dates(cfg["days"]), "disziplinen": cfg["disciplines"],
+                    "altersgruppen": TRIAL_AGE, "verein": setting("club_name") or VEREIN_NAME})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/probetraining", methods=["POST"])
+def trial_api_create():
+    import hashlib
+    cfg = trial_device()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or request.content_length and request.content_length > 20000:
+        return trial_json_error(400, "Ungültige Anfrage.")
+    clip = lambda k, n: " ".join(str(data.get(k) or "").split())[:n]
+    name, email, phone = clip("name", 80), clip("email", 120).lower(), clip("telefon", 40)
+    msg = str(data.get("nachricht") or "").replace("\r\n", "\n").strip()[:1000]
+    errors = {}
+    if len(name) < 2:
+        errors["name"] = "Bitte den Namen angeben."
+    if not TRIAL_MAIL_RE.match(email):
+        errors["email"] = "Bitte eine gültige E-Mail-Adresse angeben."
+    if phone and not re.fullmatch(r"[0-9 +()/.\-]{5,40}", phone):
+        errors["telefon"] = "Telefonnummer bitte nur mit Ziffern, Leerzeichen, + / - ."
+    if data.get("einwilligung") is not True:
+        errors["einwilligung"] = "Bitte der Verarbeitung der Daten zustimmen."
+    age = data.get("altersgruppe") if data.get("altersgruppe") in TRIAL_AGE else ""
+    disc = clip("disziplin", 60)
+    if disc and disc not in cfg["disciplines"] and disc != "Weiß ich noch nicht":
+        errors["disziplin"] = "Bitte eine Disziplin aus der Liste wählen."
+    slot_id, wish_date = None, None
+    term = clip("termin", 40)
+    if term:
+        found = next((t for t in trial_dates(cfg["days"]) if t["id"] == term), None)
+        if not found:
+            errors["termin"] = "Dieser Termin ist nicht mehr frei. Bitte einen anderen wählen."
+        else:
+            slot_id, wish_date = found["slot_id"], found["date"]
+    if errors:
+        resp = jsonify({"ok": False, "error": "Bitte die markierten Felder prüfen.", "fields": errors})
+        resp.status_code = 422
+        return resp
+    # Spam-Bremse: je Besucher (gesalzene Prüfsumme der IP, die die Webseite mitschickt) und je Tag
+    ip = clip("besucher_ip", 64) or (request.remote_addr or "")
+    ip_hash = hashlib.sha256((app.secret_key if isinstance(app.secret_key, str) else app.secret_key.decode("latin-1"))
+                             .encode() + ip.encode()).hexdigest()[:32] if ip else ""
+    hour_ago = (datetime.now() - timedelta(hours=1)).isoformat(timespec="seconds")
+    day_ago = (datetime.now() - timedelta(days=1)).isoformat(timespec="seconds")
+    if ip_hash and q("SELECT COUNT(*) n FROM trial_requests WHERE ip_hash=? AND created_at>?", (ip_hash, hour_ago),
+                     one=True)["n"] >= TRIAL_LIMITS["per_ip_hour"]:
+        return trial_json_error(429, "Es kamen gerade schon mehrere Anfragen. Bitte später noch einmal versuchen.")
+    if q("SELECT COUNT(*) n FROM trial_requests WHERE created_at>?", (day_ago,), one=True)["n"] >= TRIAL_LIMITS["per_day"]:
+        return trial_json_error(429, "Heute sind schon sehr viele Anfragen eingegangen. Bitte morgen noch einmal versuchen.")
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = db()
+    cur = conn.execute("""INSERT INTO trial_requests (created_at, name, email, phone, age_group, discipline, slot_id,
+                          wish_date, wish_text, message, consent_at, ip_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                       (now, name, email, phone, age, disc, slot_id, wish_date, clip("wunsch", 200), msg, now, ip_hash))
+    conn.commit()
+    rid = cur.lastrowid
+    staff = [r["id"] for r in q(f"SELECT id FROM users WHERE active=1 AND role IN ({','.join('?' * len(TRIAL_ROLES))})",
+                                TRIAL_ROLES)]
+    when = f" für {fmt_date(wish_date)}" if wish_date else ""
+    notify(staff, "probe", "Neue Anfrage: Probetraining", f"{name} möchte ein Probetraining{when}"
+           + (f" ({disc})" if disc else "") + ".", url_for("trial_detail", rid=rid))
+    resp = jsonify({"ok": True, "id": rid})
+    resp.status_code = 201
+    return resp
+
+
+def trial_cleanup():
+    """Anfragen nach der Frist löschen: gezählt ab dem bestätigten Termin, sonst ab dem Eingang."""
+    with app.app_context():
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            r = conn.execute("SELECT value FROM settings WHERE key='trial_keep_days'").fetchone()
+            keep = min(365, max(14, int(r[0]) if r and str(r[0]).isdigit() else 90))
+            limit = (date.today() - timedelta(days=keep)).isoformat()
+            conn.execute("""DELETE FROM trial_requests WHERE COALESCE(conf_date, wish_date, substr(created_at, 1, 10)) < ?
+                            AND substr(created_at, 1, 10) < ?""", (limit, limit))
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def trial_or_404(rid):
+    r = q("SELECT * FROM trial_requests WHERE id=?", (rid,), one=True)
+    if not r:
+        abort(404)
+    return r
+
+
+def trial_slot_title(sid):
+    s_ = q("SELECT title, start, end FROM training_slots WHERE id=?", (sid,), one=True) if sid else None
+    return s_
+
+
+def trial_answer_text(r, kind, d=None, t=None, title=""):
+    """Vorschlag für die Antwort-Mail (wird vor dem Senden angezeigt und kann geändert werden)."""
+    first = r["name"].split()[0] if r["name"].split() else r["name"]
+    club = setting("club_name") or VEREIN_NAME
+    if kind == "zusage":
+        where = trial_cfg()["address"]
+        return (f"Hallo {first},\n\nvielen Dank für deine Anfrage. Gern kannst du zum Probetraining kommen:\n\n"
+                f"{fmt_date(d) if d else '[Datum]'}{', ' + t + ' Uhr' if t else ''}{' – ' + title if title else ''}\n"
+                + (f"{where}\n" if where else "")
+                + "\nBitte bequeme Kleidung und flache Schuhe mitbringen. Sportgeräte stellt der Verein. "
+                  "Wenn etwas dazwischenkommt, antworte einfach auf diese E-Mail.\n\n"
+                  f"Viele Grüße\n{club}")
+    return (f"Hallo {first},\n\nvielen Dank für deine Anfrage. Leider passt der gewünschte Termin nicht. "
+            "Melde dich gern für einen anderen Tag, wir finden bestimmt etwas.\n\n"
+            f"Viele Grüße\n{club}")
+
+
+@app.route("/probetraining")
+@login_required
+def trials():
+    if not can_handle_trials():
+        abort(403)
+    rows = q("""SELECT r.*, s.title slot_title, s.start slot_start, cs.title conf_title FROM trial_requests r
+                LEFT JOIN training_slots s ON s.id=r.slot_id LEFT JOIN training_slots cs ON cs.id=r.conf_slot_id
+                ORDER BY r.created_at DESC""")
+    today_ = date.today().isoformat()
+    new = [r for r in rows if r["status"] == "neu"]
+    coming = sorted([r for r in rows if r["status"] == "zugesagt" and (r["conf_date"] or "") >= today_],
+                    key=lambda r: (r["conf_date"] or "", r["conf_time"]))
+    done = [r for r in rows if r not in new and r not in coming]
+    return render_template("trials.html", new=new, coming=coming, done=done[:60], cfg=trial_cfg(),
+                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE)
+
+
+@app.route("/probetraining/<int:rid>", methods=["GET", "POST"])
+@login_required
+def trial_detail(rid):
+    if not can_handle_trials():
+        abort(403)
+    r = trial_or_404(rid)
+    u = current_user()
+    cfg = trial_cfg()
+    dates = trial_dates(max(cfg["days"], 42))
+    if request.method == "POST":
+        action = request.form.get("action")
+        now = datetime.now().isoformat(timespec="seconds")
+        if action in ("zusage", "absage"):
+            text = request.form.get("answer", "").replace("\r\n", "\n").strip()[:3000]
+            if not text:
+                flash("Bitte einen Text für die Antwort eingeben.", "error")
+                return redirect(url_for("trial_detail", rid=rid))
+            conf_slot, conf_date, conf_time = None, None, ""
+            if action == "zusage":
+                pick = request.form.get("termin", "")
+                found = next((t for t in dates if t["id"] == pick), None)
+                if found:
+                    conf_slot, conf_date, conf_time = found["slot_id"], found["date"], found["start"]
+                else:
+                    conf_date = parse_date(request.form.get("datum", ""))
+                    conf_time = request.form.get("uhrzeit", "").strip()
+                    if not conf_date or not TIME_RE.match(conf_time):
+                        flash("Bitte einen Termin aus der Liste wählen oder Datum und Uhrzeit eingeben.", "error")
+                        return redirect(url_for("trial_detail", rid=rid))
+            mailed = 0
+            if request.form.get("mail") == "1":
+                subject = ("Dein Probetraining" if action == "zusage" else "Deine Anfrage für ein Probetraining") \
+                    + f" beim {setting('club_name') or VEREIN_NAME}"
+                if not mail_ready():
+                    flash("E-Mail-Versand ist nicht eingerichtet. Der Text ist gespeichert: bitte selbst schicken "
+                          "oder anrufen.", "info")
+                elif send_mail(r["email"], subject, text):
+                    mailed = 1
+                else:
+                    flash("Die E-Mail konnte nicht gesendet werden. Bitte selbst schicken oder anrufen.", "error")
+            ex("""UPDATE trial_requests SET status=?, conf_slot_id=?, conf_date=?, conf_time=?, answer=?, mailed=?,
+                  decided_by=?, decided_at=? WHERE id=?""",
+               ("zugesagt" if action == "zusage" else "abgesagt", conf_slot, conf_date, conf_time, text, mailed,
+                u["id"], now, rid))
+            flash(("Zugesagt." if action == "zusage" else "Abgesagt.")
+                  + (f" Die Antwort ging per E-Mail an {r['email']}." if mailed else ""), "ok")
+        elif action in ("da", "nicht_da"):
+            ex("UPDATE trial_requests SET status='erledigt', outcome=? WHERE id=?", (action, rid))
+            flash("Vermerkt.", "ok")
+        elif action == "neu":
+            ex("UPDATE trial_requests SET status='neu', outcome='' WHERE id=?", (rid,))
+            flash("Wieder offen.", "ok")
+        elif action == "notiz":
+            ex("UPDATE trial_requests SET note=? WHERE id=?", (request.form.get("note", "").strip()[:2000], rid))
+            flash("Notiz gespeichert.", "ok")
+        elif action == "loeschen":
+            if u["role"] != "admin":
+                abort(403)
+            ex("DELETE FROM trial_requests WHERE id=?", (rid,))
+            flash("Anfrage gelöscht.", "ok")
+            return redirect(url_for("trials"))
+        else:
+            abort(400)
+        return redirect(url_for("trial_detail", rid=rid))
+    wish = next((t for t in dates if t["slot_id"] == r["slot_id"] and t["date"] == r["wish_date"]), None)
+    first = wish or (dates[0] if dates else None)
+    decider = q("SELECT name FROM users WHERE id=?", (r["decided_by"],), one=True) if r["decided_by"] else None
+    return render_template("trial_detail.html", r=r, dates=dates, wish=wish, decider=decider, cfg=cfg,
+                           STATUS=TRIAL_STATUS, AGE=TRIAL_AGE, mail_ok=mail_ready(),
+                           wish_slot=trial_slot_title(r["slot_id"]), conf_slot=trial_slot_title(r["conf_slot_id"]),
+                           text_yes=trial_answer_text(r, "zusage", first["date"] if first else None,
+                                                      first["start"] if first else None, first["title"] if first else ""),
+                           text_no=trial_answer_text(r, "absage"),
+                           default_pick=first["id"] if first else "")
+
+
+def trial_guests(slot_id, iso):
+    """Zugesagte Probetrainings für einen Trainingstermin (für die Trainingsseite)."""
+    return q("""SELECT id, name, discipline, age_group FROM trial_requests WHERE status IN ('zugesagt','erledigt')
+                AND conf_slot_id=? AND conf_date=? ORDER BY name""", (slot_id, iso))
 
 
 # ---------------------------------------------------------------- DISAG-Laptop (Abruf)

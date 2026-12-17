@@ -55,6 +55,7 @@
         {% set snav = settings_nav() %}
         <div class="menu-group">
           <div class="menu-sep">{{ 'Verein' if snav else 'Hilfe' }}</div>
+          {% set tn = trial_new_count() %}{% if me.role in ('admin', 'leader', 'trainer') %}<a href="{{ url_for('trials') }}" class="mi {{ 'on' if ep in ('trials', 'trial_detail') }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS['user']|safe }}</svg><span>Probetraining</span>{% if tn %}<span class="menu-count" aria-label="{{ tn }} neu">{{ tn }}</span>{% endif %}</a>{% endif %}
           {% if snav %}{{ mi(url_for('cfg_home'), 'tool', 'App-Einstellungen' if me.role == 'admin' else 'Verwaltung', snav|map(attribute='items')|sum(start=[])|selectattr('on')|list|length > 0 or ep == 'cfg_home') }}{% endif %}
           {{ mi(url_for('help_page'), 'help', 'Anleitungen', ep in ('help_page', 'help_app') or ((ep or '').startswith('doc_') and ep != 'doc_unifi')) }}
         </div>

@@ -154,6 +154,24 @@ Die Startseite *Alle Bereiche* zeigt alles auf einen Blick. Mannschaftsführer u
 *Verwaltung* mit ihren Bereichen (Gegner und Saisonauswertung bzw. Trainingszeiten). Die Wartung steht nicht mehr in der
 Leiste oben.
 
+### Probetraining-Formular (Webseite)
+
+Auf der Vereinswebseite (WordPress) fragen Interessierte über ein Formular ein Probetraining an. Jede Anfrage landet in
+der App unter *Menü → Probetraining*. Trainer, Mannschaftsführer und Admins sagen dort zu (mit Termin aus den
+Trainingszeiten oder einem freien Termin) oder ab; die Person bekommt die Antwort per E-Mail (E-Mail-Versand muss
+eingerichtet sein, sonst selbst Bescheid geben). Zugesagte Gäste stehen auf der Seite des Trainings.
+
+1. *App-Einstellungen → Webseite → Probetraining-Formular*: einschalten, Disziplinen und Adresse eintragen,
+   **Schlüssel erzeugen**.
+2. In WordPress das Plugin **SV Roland Probetraining** hochladen und aktivieren, unter *Einstellungen → Probetraining*
+   die Adresse der App und den Schlüssel eintragen, **Verbindung testen**. Das Plugin legt die Seite *Probetraining* an.
+3. Datenschutzerklärung der Webseite ergänzen (Vorschlag steht auf der Einstellungsseite des Plugins).
+
+Gespeichert werden nur Name, E-Mail, Telefon (freiwillig), Altersgruppe, Disziplin, Wunschtermin und Nachricht.
+Anfragen werden nach der eingestellten Frist (Standard 90 Tage nach dem Termin) automatisch gelöscht. Spam-Schutz:
+unsichtbares Feld, Mindestzeit zum Ausfüllen, höchstens 3 Anfragen pro Stunde je Besucher und 40 pro Tag. Ist die App
+nicht erreichbar, schickt die Webseite die Anfrage per E-Mail an die Ersatz-Adresse.
+
 ### DISAG-Laptop
 
 Der Laptop der DISAG-Anlage holt sich die Startlisten (mit Standbelegung) kommender Heimwettkämpfe selbst ab:

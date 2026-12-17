@@ -38,6 +38,11 @@ for r in rules:
         u = urls(r, 1) if r.arguments else urls(r, None)
         if not u: continue
         n_post += 1
+        if r.endpoint in A.CSRF_EXEMPT:      # meldet sich mit eigenem Schlüssel an: ohne Schlüssel nie erfolgreich
+            for resp in (adm.post(u, data={"x": "1"}), adm.post(u, json={"x": 1}), app.test_client().post(u, json={"x": 1})):
+                if resp.status_code not in (401, 404):
+                    problems.append(f"Schlüssel-Route ohne Schlüssel? POST {u} -> {resp.status_code}")
+            continue
         with adm.session_transaction() as s: s["csrf"] = "t"
         resp = adm.post(u, data={"x": "1"})
         if resp.status_code != 400:
